@@ -6,6 +6,18 @@
   const HOST_TZ = 'Australia/Melbourne';
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
+  function detectRole() {
+    const marked = document.body && document.body.dataset.role;
+    if (marked === 'teacher' || marked === 'student' || marked === 'chooser') return marked;
+    if (/\/teacher(?:\/|$)/.test(location.pathname)) return 'teacher';
+    if (/\/student(?:\/|$)/.test(location.pathname)) return 'student';
+    return 'chooser';
+  }
+  const ROLE = detectRole();
+  const IS_TEACHER = ROLE === 'teacher';
+  const IS_STUDENT = ROLE === 'student';
+  const IS_CHOOSER = ROLE === 'chooser';
+  const ASSET = (IS_TEACHER || IS_STUDENT) ? '../' : '';
 
   /* ---------- storage ---------- */
   const mem = {};
@@ -158,7 +170,30 @@
     footNote: ['本地预览 · 数据只保存在这台设备的浏览器里', 'Local preview · data stays in this browser on this device'],
     reset: ['恢复示例课程', 'Restore example lessons'],
     back: ['返回首页', 'Back to home'], copyLink: ['复制链接', 'Copy link'], copied: ['链接已复制', 'Link copied'],
+    copyStudent: ['复制学员链接', 'Copy student link'],
     shareHint: ['把这个链接发给学员即可打开这一页。本地预览中，对方需要在同一浏览器里才能看到数据。', 'Send this link to students to open this page. In this local preview, others only see the data in the same browser.'],
+    shareHintTeacher: ['这是学员版链接。发给学员后，他们会打开学生版页面来勾选时间或报名。本地预览中，对方需要在同一浏览器里才能看到数据。', 'This is the student link. Students open the student page to mark times or sign up. In this local preview, others only see the data in the same browser.'],
+    roleStudent: ['学生版', 'Student'], roleTeacher: ['教师版', 'Teacher'],
+    toTeacher: ['教师版', 'Teacher version'], toStudent: ['学生版', 'Student version'],
+    teacherLead: ['点选日历上的日期，直接发布当天的上课时间。学员会在学生版日历里看到这些时间。', 'Pick a date on the calendar and publish that day’s class time. Students see the published times on the student calendar.'],
+    teacherNote: ['教师版和学员版分开。本页只是本地预览里的教师入口，没有密码保护。', 'Teacher and student versions are separate. This page is a local preview entrance for the teacher and is not password-protected.'],
+    studentLead: ['在日历上选择已发布的上课时间，然后报名。', 'Choose a published class time on the calendar, then sign up.'],
+    goCourses: ['浏览课程', 'Explore classes'],
+    teacherOnly: ['这一页属于教师版。', 'This page belongs to the teacher version.'],
+    chooseTitle: ['请选择入口', 'Choose a version'],
+    chooseLead: ['教师版用来发布上课时间，学生版用来选时间上课。', 'Teachers publish class times. Students choose a time and book a class.'],
+    teacherChoice: ['发布上课时间，并在日历上查看已发布的场次。', 'Publish class times and see them on the calendar.'],
+    studentChoice: ['在日历上选择上课时间并报名。', 'Choose a class time on the calendar and sign up.'],
+    enterTeacher: ['进入教师版', 'Open teacher version'],
+    enterStudent: ['进入学生版', 'Open student version'],
+    backChoice: ['重新选择', 'Choose again'],
+    publishDay: ['发布这一天的上课时间', 'Publish a class time for this day'],
+    publishBtn: ['发布到日历', 'Publish to calendar'],
+    publishedOk: ['已发布到日历', 'Published to the calendar'],
+    bookTime: ['报名这一场', 'Book this class'],
+    pickTime: ['选择上课时间', 'Choose a class time'],
+    calTeacherHint: ['点选日期后，可在下方发布当天的课程、时间和名额。', 'Select a date, then publish the class, time and seats below.'],
+    calStudentHint: ['点选有红点的日期，选择上课时间后报名。', 'Select a date with a red dot, then choose a class time to sign up.'],
     yourName: ['你的名字', 'Your name'], namePh: ['填写名字', 'Enter your name'],
     saveAvail: ['保存我的时间', 'Save my availability'], savedAvail: ['已保存你的空闲时间', 'Your availability is saved'],
     needName: ['请先填写名字。', 'Please enter your name first.'],
@@ -214,7 +249,7 @@
     newSheetTitle: ['创建报名表', 'Create a sign-up sheet'],
     coursePick: ['关联课程（可选）', 'Related class (optional)'],
     noneOpt: ['不关联', 'None'],
-    lockedHint: ['输入发起人账户后可查看结果。本机创建的课程会自动显示。', 'Sign in as the organiser to see results. Lessons created on this device show automatically.']
+    lockedHint: ['结果仅发起人可见。学员版不会显示这些结果。', 'Results are visible only to the organiser. The student version does not show them.']
   };
   const t = (k) => (S[k] ? S[k][db.lang === 'en' ? 1 : 0] : k);
   const L = (zh, en) => (db.lang === 'en' ? en : zh);
@@ -269,6 +304,56 @@
   }
 
   /* ---------- routing ---------- */
+  function siteRootPath() {
+    let p = location.pathname || '/';
+    p = p.replace(/\/(?:teacher|student)(?:\/index\.html)?\/?$/, '/');
+    if (/\/index\.html$/.test(p)) p = p.replace(/\/index\.html$/, '/');
+    if (!p.endsWith('/')) p += '/';
+    return p;
+  }
+  function roleHref(role) {
+    if (location.protocol === 'file:') {
+      if (role === 'chooser') return IS_CHOOSER ? './index.html' : '../index.html';
+      if (IS_CHOOSER) return role + '/index.html';
+      return (ROLE === role ? './' : '../' + role + '/') + 'index.html';
+    }
+    const u = new URL(location.href);
+    u.search = '';
+    u.hash = '';
+    u.pathname = role === 'chooser' ? siteRootPath() : siteRootPath() + role + '/';
+    return u.href;
+  }
+  function studentPageUrl(kind, id) {
+    const route = '#/' + kind + '/' + encodeURIComponent(id);
+    if (location.protocol === 'file:') {
+      if (IS_STUDENT) return './index.html' + route;
+      if (IS_CHOOSER) return 'student/index.html' + route;
+      return '../student/index.html' + route;
+    }
+    const u = new URL(location.href);
+    u.pathname = siteRootPath() + 'student/';
+    u.search = '';
+    u.hash = route;
+    return u.href;
+  }
+  function otherRoleHref() {
+    return roleHref(IS_TEACHER ? 'student' : 'teacher');
+  }
+  function chooserLessonRedirect() {
+    if (!IS_CHOOSER) return false;
+    const q = new URLSearchParams(location.search);
+    const h = location.hash || '';
+    let kind = '', id = '';
+    if (q.get('poll')) { kind = 'poll'; id = q.get('poll'); }
+    else if (q.get('sheet')) { kind = 'sheet'; id = q.get('sheet'); }
+    else {
+      const m = h.match(/^#\/(poll|sheet)\/([^/?#]+)/);
+      if (m) { kind = m[1]; id = decodeURIComponent(m[2]); }
+    }
+    if (!kind) return false;
+    location.replace(studentPageUrl(kind, id));
+    return true;
+  }
   function parseRoute() {
     const q = new URLSearchParams(location.search);
     if (q.get('poll')) return { name: 'poll', id: q.get('poll') };
@@ -287,12 +372,10 @@
     return { name: 'home', section: sec && sec[1] ? sec[1] : '' };
   }
   function linkFor(kind, id) {
-    const route = '#/' + kind + '/' + encodeURIComponent(id);
-    if (location.protocol === 'file:') return route;
-    const u = new URL(location.href);
-    u.search = '';
-    u.hash = route;
-    return u.href;
+    return studentPageUrl(kind, id);
+  }
+  function teacherBlocked(name) {
+    return !IS_TEACHER && (name === 'new-poll' || name === 'new-sheet' || name === 'mine');
   }
 
   /* ---------- toast ---------- */
@@ -321,12 +404,19 @@
   /* ---------- chrome ---------- */
   function renderChrome(route) {
     document.documentElement.lang = db.lang === 'en' ? 'en' : 'zh-Hans';
-    const nav = [
-      ['#/', t('navHome'), route.name === 'home'],
-      ['#/courses', t('navCourses'), route.name === 'course'],
-      ['#/booking', t('navBook'), ['poll', 'sheet', 'new-poll', 'new-sheet'].includes(route.name)],
-      ['#/mine', t('mine'), route.name === 'mine']
-    ];
+    const nav = IS_CHOOSER ? [] : IS_TEACHER
+      ? [
+          ['#/', t('navHome'), route.name === 'home'],
+          ['#/schedule', t('calTitle'), route.section === 'schedule'],
+          ['#/new-poll', t('createPoll'), route.name === 'new-poll'],
+          ['#/mine', t('mine'), route.name === 'mine']
+        ]
+      : [
+          ['#/', t('navHome'), route.name === 'home'],
+          ['#/courses', t('navCourses'), route.name === 'course'],
+          ['#/schedule', t('calTitle'), route.section === 'schedule'],
+          ['#/booking', t('navBook'), ['poll', 'sheet'].includes(route.name)]
+        ];
     $('#nav').innerHTML = nav.map(([href, label, on]) => '<a href="' + href + '"' + (on ? ' class="active"' : '') + '>' + label + '</a>').join('');
     $('#lang span').textContent = db.lang === 'en' ? '中' : 'EN';
     $('#lang').setAttribute('aria-label', db.lang === 'en' ? '切换为中文' : 'Switch to English');
@@ -336,7 +426,24 @@
     $('#footStatus').textContent = L('圣诞咖啡工坊', 'Christmas Coffee Workshops');
     $('#footNote').textContent = t('footNote');
     $('#resetBtn').textContent = t('reset');
-    document.title = db.lang === 'en' ? 'Amylcoffee.com · Christmas Coffee Workshops · Booking' : 'Amylcoffee.com · 圣诞咖啡工坊 · 约课';
+    const sw = $('#roleSwitch');
+    if (sw && !IS_CHOOSER) {
+      sw.href = otherRoleHref();
+      sw.textContent = IS_TEACHER ? t('toStudent') : t('toTeacher');
+    }
+    const choice = $('#choiceLink');
+    if (choice) {
+      choice.href = roleHref('chooser');
+      choice.textContent = t('backChoice');
+    }
+    document.querySelectorAll('.logo span').forEach((el) => {
+      el.innerHTML = 'AMYL <i>Coffee</i>' + (IS_CHOOSER ? '' : '<span class="rolebadge">' + (IS_TEACHER ? t('roleTeacher') : t('roleStudent')) + '</span>');
+    });
+    document.title = IS_TEACHER
+      ? (db.lang === 'en' ? 'Amylcoffee.com · Teacher · Booking' : 'Amylcoffee.com · 教师版 · 约课')
+      : IS_STUDENT
+        ? (db.lang === 'en' ? 'Amylcoffee.com · Student · Booking' : 'Amylcoffee.com · 学生版 · 约课')
+        : (db.lang === 'en' ? 'Amylcoffee.com · Choose a version' : 'Amylcoffee.com · 选择教师版或学生版');
   }
 
   const head = (zh, en, fr) => '<div class="head">' + icon('sprig', 'twig') + '<h2>' + L(zh, en) + '</h2>' + icon('sprig', 'twig') + '</div><p class="french">' + fr + '</p>';
@@ -364,16 +471,37 @@
   }
 
   function smallCalendar() {
-    return '<div class="sidecal" id="workshopCalendar"><p class="sidecal-title">' + t('calTitle') + '<small>' + t('melbTime') + '</small></p>'
-      + '<div id="monthView">' + monthHtml() + '</div><div id="dayPlan">' + dayPlanHtml() + '</div></div>';
+    return '<div class="sidecal" id="schedule"><div id="workshopCalendar"><p class="sidecal-title">' + t('calTitle') + '<small>' + t('melbTime') + '</small></p>'
+      + '<div id="monthView">' + monthHtml() + '</div><div id="dayPlan">' + dayPlanHtml() + '</div></div></div>';
+  }
+  function sheetsOn(date) {
+    return db.sheets.filter((s) => s.date === date).slice().sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  }
+  function ensureCal() {
+    const today = melbourneToday();
+    if (!calMonth) {
+      const upcoming = db.sheets.map((s) => s.date).filter(Boolean).sort();
+      const pick = upcoming.find((d) => d >= today) || upcoming[0] || today;
+      const [y, m] = pick.split('-').map(Number);
+      calMonth = { y, m };
+      calSel = pick;
+    }
+    if (!calSel) calSel = today;
   }
 
   function bookStack(courseId) {
+    if (!IS_TEACHER) {
+      return '<div class="stack">'
+        + '<a class="primary" href="#/schedule">' + t('pickTime') + '</a>'
+        + '<a class="primary" href="#/courses">' + t('goCourses') + '</a>'
+        + '<p class="stacknote">' + t('studentLead') + '</p>'
+        + '</div>';
+    }
     const q = courseId ? '?course=' + courseId : '';
     return '<div class="stack">'
-      + '<a class="primary" href="#/new-poll' + q + '">' + t('pollKind') + '</a>'
-      + '<a class="primary" href="#/new-sheet' + q + '">' + t('sheetKind') + '</a>'
-      + '<p class="stacknote">' + L('时间未定用「时间投票」，时间已定用「报名表」。', 'Use a time poll when the time is open, or a sign-up sheet when it is fixed.') + '</p>'
+      + '<a class="primary" href="#/schedule">' + t('publishDay') + '</a>'
+      + '<a class="primary" href="#/new-poll' + q + '">' + t('createPoll') + '</a>'
+      + '<p class="stacknote">' + t('calTeacherHint') + '</p>'
       + '</div>';
   }
 
@@ -385,16 +513,37 @@
       + '<span class="rowgo">' + t('details') + '</span></span></a>').join('') + '</div>';
   }
 
+  function renderChooser() {
+    app.className = 'home';
+    app.innerHTML = '<div class="parisbanner" role="img" aria-label="' + L('巴黎雪景：圣诞树、埃菲尔铁塔与 Amyl Coffee 咖啡馆', 'Paris in the snow: a Christmas tree, the Eiffel Tower and the Amyl Coffee café') + '"></div>'
+      + '<section class="topblock homeintro wrap" id="home">'
+      + '<div class="topinfo">'
+      + '<img class="script" src="' + ASSET + 'assets/title-script.webp" width="2172" height="724" alt="Amylcoffee.com">'
+      + '<h1>' + t('chooseTitle') + '</h1>'
+      + '<p class="summary">' + t('chooseLead') + '</p>'
+      + '</div></section>'
+      + '<section class="wrap choicewrap" id="choose">'
+      + '<div class="choices">'
+      + '<a class="choice" href="' + roleHref('teacher') + '"><span class="overline">' + t('roleTeacher') + '</span><h3>' + t('roleTeacher') + '</h3>'
+      + '<p class="desc">' + t('teacherChoice') + '</p><span class="primary">' + t('enterTeacher') + '</span></a>'
+      + '<a class="choice" href="' + roleHref('student') + '"><span class="overline">' + t('roleStudent') + '</span><h3>' + t('roleStudent') + '</h3>'
+      + '<p class="desc">' + t('studentChoice') + '</p><span class="primary">' + t('enterStudent') + '</span></a>'
+      + '</div>'
+      + '<p class="localnote">' + t('exampleNote') + '<br>' + t('localNote') + '<br>' + t('teacherNote') + '</p>'
+      + '</section>';
+  }
+
   function renderHome() {
+    if (IS_CHOOSER) { renderChooser(); return; }
     app.className = 'home';
     const polls = db.polls.map((p) => lessonItem('poll', p)).join('') || '<p class="empty">' + t('none') + '</p>';
     const sheets = db.sheets.map((s) => lessonItem('sheet', s)).join('') || '<p class="empty">' + t('none') + '</p>';
     app.innerHTML = '<div class="parisbanner" role="img" aria-label="' + L('巴黎雪景：圣诞树、埃菲尔铁塔与 Amyl Coffee 咖啡馆', 'Paris in the snow: a Christmas tree, the Eiffel Tower and the Amyl Coffee café') + '"></div>'
       + '<section class="topblock homeintro wrap" id="home">'
       + '<div class="topinfo">'
-      + '<img class="script" src="assets/title-script.webp" width="2172" height="724" alt="Amylcoffee.com">'
-      + '<h1>' + t('tagline') + '</h1>'
-      + '<p class="summary">' + L('手冲咖啡入门、圣诞拉花工坊、咖啡风味杯测 · 墨尔本', 'Pour-over Essentials, Festive Latte Art, Sensory Cupping · Melbourne') + '</p>'
+      + '<img class="script" src="' + ASSET + 'assets/title-script.webp" width="2172" height="724" alt="Amylcoffee.com">'
+      + '<h1>' + (IS_TEACHER ? t('roleTeacher') + ' · ' + t('tagline') : t('roleStudent') + ' · ' + t('tagline')) + '</h1>'
+      + '<p class="summary">' + (IS_TEACHER ? t('teacherLead') : t('studentLead')) + '</p>'
       + '<p class="status"><span class="statuspair"><span>' + L('报名状态', 'Bookings') + '</span><b>' + t('closed') + '</b></span></p>'
       + bookStack() + '</div></section>'
 
@@ -402,21 +551,23 @@
       + '<div class="intro"><h2>' + L('圣诞咖啡工坊', 'Christmas Coffee Workshops') + ' <span>INTRODUCTION.</span></h2>'
       + '<ul>'
       + '<li>' + L('三门小班课：手冲咖啡入门、圣诞拉花工坊、咖啡风味杯测。', 'Three small-group classes: Pour-over Essentials, Festive Latte Art and Sensory Cupping.') + '</li>'
+      + '<li>' + (IS_TEACHER ? t('calTeacherHint') : t('calStudentHint')) + '</li>'
       + '<li>' + L('时间投票：Amy L 列出候选日期和时段，学员勾选自己有空的时间，找出大家都方便的时段。', 'Time poll: Amy L lists candidate days and slots; students tick when they are free to find a time that suits everyone.') + '</li>'
-      + '<li>' + L('报名表：时间和地点已定后，按先到先得报名；满员后进入候补。', 'Sign-up sheet: once the time and place are set, seats go first come, first served, then a waitlist.') + '</li>'
       + '<li>' + L('Humanitix 报名：', 'Humanitix: ') + t('soon') + '</li>'
+      + (IS_TEACHER ? '<li>' + t('teacherNote') + '</li>' : '')
       + '</ul>'
-      + '<p class="actions-inline"><a href="#/poll/example-poll-filter">' + t('pollKind') + ' · ' + t('seeExamples') + '</a><a href="#/sheet/example-sheet-latte">' + t('sheetKind') + ' · ' + t('seeExamples') + '</a></p>'
+      + '<p class="actions-inline"><a href="#/poll/example-poll-filter">' + t('pollKind') + ' · ' + t('seeExamples') + '</a><a href="#/sheet/example-sheet-latte">' + t('sheetKind') + ' · ' + t('seeExamples') + '</a>'
+      + (IS_TEACHER ? '<a href="#/mine">' + t('mine') + '</a>' : '') + '</p>'
       + '</div>'
       + smallCalendar()
       + '</section>'
 
       + '<section class="courses wrap" id="courses"><h2>' + t('navCourses') + '</h2>' + courseRows() + '</section>'
 
-      + '<section class="booking wrap" id="booking"><h2>' + t('bookTitle') + '</h2>'
-      + '<div class="subhead"><h3>' + t('exPolls') + '</h3><a href="#/new-poll">' + t('createPoll') + '</a></div><div class="lessonlist">' + polls + '</div>'
-      + '<div class="subhead"><h3>' + t('exSheets') + '</h3><a href="#/new-sheet">' + t('createSheet') + '</a></div><div class="lessonlist">' + sheets + '</div>'
-      + '<p class="localnote">' + t('exampleNote') + '<br>' + t('localNote') + '</p>'
+      + '<section class="booking wrap" id="booking"><h2>' + (IS_TEACHER ? t('mine') : t('bookTitle')) + '</h2>'
+      + '<div class="subhead"><h3>' + t('pollKind') + '</h3>' + (IS_TEACHER ? '<a href="#/new-poll">' + t('createPoll') + '</a>' : '') + '</div><div class="lessonlist">' + polls + '</div>'
+      + '<div class="subhead"><h3>' + t('sheetKind') + '</h3>' + (IS_TEACHER ? '<a href="#/new-sheet">' + t('createSheet') + '</a>' : '') + '</div><div class="lessonlist">' + sheets + '</div>'
+      + '<p class="localnote">' + t('exampleNote') + '<br>' + t('localNote') + (IS_TEACHER ? '<br>' + t('teacherNote') : '') + '</p>'
       + '</section>';
   }
 
@@ -462,8 +613,7 @@
 
   function monthHtml() {
     const today = melbourneToday();
-    if (!calMonth) { const [y, m] = today.split('-').map(Number); calMonth = { y, m }; }
-    if (!calSel) calSel = today;
+    ensureCal();
     const { y, m } = calMonth;
     const first = new Date(Date.UTC(y, m - 1, 1));
     const lead = (first.getUTCDay() + 6) % 7; // Monday first
@@ -473,7 +623,9 @@
     for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let d = 1; d <= days; d++) {
       const ds = y + '-' + pad(m) + '-' + pad(d);
-      cells += '<button type="button" class="mday' + (ds === today ? ' is-today' : '') + '" data-day="' + ds + '" aria-pressed="' + (ds === calSel) + '"><span>' + d + '</span></button>';
+      const has = sheetsOn(ds).length > 0;
+      cells += '<button type="button" class="mday' + (ds === today ? ' is-today' : '') + (has ? ' has-class' : '') + '" data-day="' + ds + '" aria-pressed="' + (ds === calSel) + '"><span>' + d + '</span>'
+        + (has ? '<i><b></b></i>' : '') + '</button>';
     }
     const label = db.lang === 'en' ? new Intl.DateTimeFormat('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first) : y + '年' + m + '月';
     return '<div class="month-rail"><button type="button" class="month-turn" data-month="-1" aria-label="' + t('prevM') + '">' + icon('prev') + '</button><strong>' + label + '</strong>'
@@ -482,16 +634,42 @@
       + '<div class="month-key"><span><i></i>' + L('有课程', 'Class scheduled') + '</span><span><i></i>' + t('today') + '</span></div>';
   }
   function dayPlanHtml() {
-    return '<p class="plan-date">' + fmtLong(calSel) + '</p><div class="plan-blank"><h4>' + t('noMonth') + '</h4><p>' + t('noDay') + L('。', '. ') + t('calNote') + '</p></div>';
+    ensureCal();
+    const list = sheetsOn(calSel);
+    const items = list.map((s) => {
+      const left = Math.max(0, s.seats - confirmedOf(s).length);
+      const action = IS_TEACHER ? t('open') : t('bookTime');
+      return '<div class="plan-item"><div class="plan-course"><strong>' + esc(titleOf(s)) + '</strong> ' + exBadge(s)
+        + '<time>' + esc(s.time) + '</time></div>'
+        + '<p class="plan-meta">' + esc(placeOf(s) || '—') + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</p>'
+        + '<a class="plan-book" href="#/sheet/' + encodeURIComponent(s.id) + '">' + action + '</a></div>';
+    }).join('');
+    let extra = '';
+    if (IS_TEACHER) {
+      extra = '<form class="calpublish" id="calPublish" novalidate>'
+        + '<h4>' + t('publishDay') + '</h4>'
+        + '<p class="hintline">' + fmtLong(calSel) + ' · ' + t('melbTime') + '</p>'
+        + '<label class="f" for="calCourse">' + t('coursePick') + '</label><select class="f" id="calCourse">' + courseOptions('') + '</select>'
+        + '<label class="f" for="calTitle">' + t('lessonName') + '</label><input class="f" id="calTitle" maxlength="80">'
+        + '<div class="row2"><div><label class="f" for="calTime">' + t('time') + '</label><input class="f" type="time" id="calTime"></div>'
+        + '<div><label class="f" for="calSeats">' + t('seats') + '</label><input class="f" type="number" id="calSeats" min="1" max="200" value="6"></div></div>'
+        + '<label class="f" for="calPlace">' + t('place') + '</label><input class="f" id="calPlace" maxlength="80" placeholder="' + L('例如：墨尔本 / 线上', 'e.g. Melbourne / Online') + '">'
+        + '<label class="f" for="calDur">' + t('duration') + '</label><input class="f" type="number" id="calDur" min="15" max="480" placeholder="90">'
+        + '<label class="f" for="calDet">' + t('detailLabel') + '</label><textarea class="f" id="calDet" rows="3" maxlength="600"></textarea>'
+        + '<div class="btnrow"><button type="submit" class="primary">' + t('publishBtn') + '</button><span class="err" id="calErr"></span></div></form>';
+    } else if (!list.length) {
+      extra = '<div class="plan-blank"><h4>' + t('noDay') + '</h4><p>' + t('calNote') + '</p></div>';
+    }
+    return '<p class="plan-date">' + fmtLong(calSel) + '</p>'
+      + extra
+      + (list.length ? items : (IS_TEACHER ? '<p class="hintline">' + t('noDay') + '</p>' : ''));
   }
 
   /* ---------- poll ---------- */
   const draft = {}; // pollId -> {name, slots:Set}
-  function isOwner(x) {
-    if (db.owned.includes(x.id)) return true;
-    if (db.session && x.owner && norm(db.session) === norm(x.owner)) return true;
-    if (x.example && !db.session) return false;
-    return false;
+  function canSeePollResults(p) {
+    if (IS_TEACHER) return true;
+    return p.visibility !== 'owner';
   }
   function pollCounts(p) {
     const counts = {};
@@ -505,8 +683,7 @@
     if (!p) { app.innerHTML = notFound(); return; }
     const rows = slotRows(p);
     const counts = pollCounts(p);
-    const owner = isOwner(p);
-    const showResults = p.visibility !== 'owner' || owner;
+    const showResults = canSeePollResults(p);
     let max = 0;
     Object.values(counts).forEach((v) => { if (v > max) max = v; });
     const leaders = [];
@@ -534,11 +711,17 @@
         const k = d + '|' + r;
         const n = counts[k] || 0;
         const lvl = showResults ? Math.min(6, max ? Math.ceil((n / Math.max(max, 1)) * 6) : 0) : 0;
-        const mine = dr.slots.has(k);
+        const mine = !IS_TEACHER && dr.slots.has(k);
         const lead = leaders.includes(k);
         const cd = convert(d, r, p.tz, vtz);
         const who = showResults ? p.responses.filter((x) => x.slots.includes(k)).map((x) => x.name).join('、') : '';
         const aria = fmtDate(d) + ' ' + r + (showResults ? ' · ' + n + t('votes') : '') + (who ? ' · ' + who : '');
+        if (IS_TEACHER) {
+          return '<td><span class="cell ro h' + (n && showResults ? lvl : 0) + (lead ? ' lead' : '') + '" aria-label="' + esc(aria) + '" title="' + esc(aria) + '">'
+            + (showResults && n ? '<span class="n">' + n + '</span>' : '') + (lead ? '<span class="star" aria-hidden="true">★</span>' : '')
+            + (vtz !== p.tz && cd.date !== d ? '<small class="dd">' + fmtDate(cd.date, { day: 'numeric' }) + '</small>' : '')
+            + '</span></td>';
+        }
         return '<td><button type="button" class="cell h' + (n && showResults ? lvl : 0) + (mine ? ' mine' : '') + (lead ? ' lead' : '') + '" data-slot="' + k + '" aria-pressed="' + mine + '" aria-label="' + esc(aria) + '" title="' + esc(aria) + '">'
           + (showResults && n ? '<span class="n">' + n + '</span>' : '') + (lead ? '<span class="star" aria-hidden="true">★</span>' : '')
           + (vtz !== p.tz && cd.date !== d ? '<small class="dd">' + fmtDate(cd.date, { day: 'numeric' }) + '</small>' : '')
@@ -557,15 +740,19 @@
       + '<h1>' + esc(titleOf(p)) + ' ' + exBadge(p) + '</h1>'
       + '<p class="meta"><span>' + icon('pin') + esc(placeOf(p) || '—') + '</span><span>' + icon('clock') + p.slotMinutes + t('minutes') + '</span><span>' + icon('people') + p.responses.length + t('respondents') + '</span><span>' + t('host') + '：' + esc(p.owner || 'Amy L') + '</span>'
       + (p.visibility === 'owner' ? '<span class="example">' + t('ownerOnly') + '</span>' : '') + '</p></div>'
-      + '<div class="actions"><button type="button" class="secondary" data-copy="poll:' + esc(p.id) + '">' + t('copyLink') + '</button></div></div>'
+      + '<div class="actions"><button type="button" class="secondary" data-copy="poll:' + esc(p.id) + '">' + (IS_TEACHER ? t('copyStudent') : t('copyLink')) + '</button></div></div>'
       + (p.example ? '<p class="notice-inline">' + t('exampleNote') + '</p>' : '')
       + '<div class="layout"><div>'
-      + '<div class="panel"><div class="toolbar"><div class="field"><label class="f" for="pname">' + t('yourName') + '</label><input class="f" id="pname" maxlength="40" value="' + esc(dr.name) + '" placeholder="' + t('namePh') + '" autocomplete="name"></div>'
-      + '<div class="field"><label class="f" for="vtz">' + t('showTz') + '</label><select class="f" id="vtz">' + tzOptions + '</select></div></div>'
-      + '<p class="hintline">' + t('tickHint') + (vtz !== p.tz ? ' ' + t('tzNote') + '（' + esc(p.tz) + ' → ' + esc(vtz) + '）' : '') + '</p>'
-      + '<div class="legend">' + (showResults ? '<span><i class="h1"></i><i class="h3"></i><i class="h6"></i>' + L('有空人数由少到多', 'Fewer → more people free') + '</span><span><i class="lead-key"></i>★ ' + t('leadMark') + '</span>' : '') + '<span><i class="mine-key"></i>' + t('mineMark') + '</span></div>'
+      + '<div class="panel">'
+      + (IS_TEACHER
+        ? '<div class="toolbar"><div class="field"><label class="f" for="vtz">' + t('showTz') + '</label><select class="f" id="vtz">' + tzOptions + '</select></div></div>'
+          + '<p class="hintline">' + t('results') + (vtz !== p.tz ? ' ' + t('tzNote') + '（' + esc(p.tz) + ' → ' + esc(vtz) + '）' : '') + '</p>'
+        : '<div class="toolbar"><div class="field"><label class="f" for="pname">' + t('yourName') + '</label><input class="f" id="pname" maxlength="40" value="' + esc(dr.name) + '" placeholder="' + t('namePh') + '" autocomplete="name"></div>'
+          + '<div class="field"><label class="f" for="vtz">' + t('showTz') + '</label><select class="f" id="vtz">' + tzOptions + '</select></div></div>'
+          + '<p class="hintline">' + t('tickHint') + (vtz !== p.tz ? ' ' + t('tzNote') + '（' + esc(p.tz) + ' → ' + esc(vtz) + '）' : '') + '</p>')
+      + '<div class="legend">' + (showResults ? '<span><i class="h1"></i><i class="h3"></i><i class="h6"></i>' + L('有空人数由少到多', 'Fewer → more people free') + '</span><span><i class="lead-key"></i>★ ' + t('leadMark') + '</span>' : '') + (IS_TEACHER ? '' : '<span><i class="mine-key"></i>' + t('mineMark') + '</span>') + '</div>'
       + '<div class="gridwrap"><table class="grid"><thead>' + thead + '</thead><tbody>' + body + '</tbody></table></div>'
-      + '<div class="btnrow"><button type="button" class="primary" id="savePoll">' + t('saveAvail') + '</button><span class="err" id="pollErr"></span></div>'
+      + (IS_TEACHER ? '' : '<div class="btnrow"><button type="button" class="primary" id="savePoll">' + t('saveAvail') + '</button><span class="err" id="pollErr"></span></div>')
       + (showResults ? '<div class="best">' + icon('star') + '<span>' + t('best') + '：<b>' + esc(bestText) + '</b>' + (leaders.length ? ' · ' + max + t('votes') : '') + '</span></div>' : '<div class="locked">' + t('hidden') + '<br><span class="hintline">' + t('lockedHint') + '</span></div>')
       + '</div></div>'
       + '<aside class="side"><div class="panel"><h3>' + t('people') + '</h3>' + (showResults ? (people ? '<ul class="people">' + people + '</ul>' : '<p class="hintline">' + t('noVotes') + '</p>') : '<p class="hintline">' + t('hidden') + '</p>') + '</div>'
@@ -583,7 +770,7 @@
 
   function sharePanel(kind, id) {
     const link = linkFor(kind, id);
-    return '<div class="panel"><h3>' + t('linkLabel') + '</h3><div class="sharebox"><input readonly value="' + esc(link) + '" aria-label="' + t('linkLabel') + '" onclick="this.select()"><button type="button" class="smallbtn" data-copy="' + kind + ':' + esc(id) + '">' + t('copyLink') + '</button></div><p class="hintline">' + t('shareHint') + '</p></div>';
+    return '<div class="panel"><h3>' + t('linkLabel') + '</h3><div class="sharebox"><input readonly value="' + esc(link) + '" aria-label="' + t('linkLabel') + '" onclick="this.select()"><button type="button" class="smallbtn" data-copy="' + kind + ':' + esc(id) + '">' + (IS_TEACHER ? t('copyStudent') : t('copyLink')) + '</button></div><p class="hintline">' + (IS_TEACHER ? t('shareHintTeacher') : t('shareHint')) + '</p></div>';
   }
   function notFound() {
     return '<a class="crumb" href="#/">' + icon('next') + t('back') + '</a><div class="empty">' + t('notFound') + '</div>';
@@ -601,21 +788,21 @@
     const left = Math.max(0, s.seats - conf.length);
     const myNames = [].concat(db.myNames[s.id] || []);
     const isMine = (n) => myNames.some((m) => norm(m) === norm(n));
-    const li = (r) => '<li' + (isMine(r.name) ? ' class="me"' : '') + '>' + esc(r.name) + (isMine(r.name) ? t('you') : '')
-      + (isMine(r.name) ? '<button type="button" class="rm" data-cancel="' + esc(r.name) + '">' + t('cancel') + '</button>' : '') + '</li>';
+    const li = (r) => '<li' + (!IS_TEACHER && isMine(r.name) ? ' class="me"' : '') + '>' + esc(r.name) + (!IS_TEACHER && isMine(r.name) ? t('you') : '')
+      + (!IS_TEACHER && isMine(r.name) ? '<button type="button" class="rm" data-cancel="' + esc(r.name) + '">' + t('cancel') + '</button>' : '') + '</li>';
     const pct = Math.min(100, Math.round((conf.length / s.seats) * 100));
     const det = db.lang === 'en' && s.detailsEn ? s.detailsEn : s.details;
     app.innerHTML = '<a class="crumb" href="#/">' + icon('next') + t('back') + '</a>'
       + '<div class="pagehead"><div><span class="kind">' + t('sheetKind') + '</span>'
       + '<h1>' + esc(titleOf(s)) + ' ' + exBadge(s) + '</h1>'
       + '<p class="meta"><span>' + icon('calendar') + fmtLong(s.date) + '</span><span>' + icon('clock') + s.time + (s.duration ? ' · ' + s.duration + t('minutes') : '') + ' · ' + t('melbTime') + '</span><span>' + icon('pin') + esc(placeOf(s) || '—') + '</span><span>' + t('host') + '：' + esc(s.owner || 'Amy L') + '</span></p></div>'
-      + '<div class="actions"><button type="button" class="secondary" data-copy="sheet:' + esc(s.id) + '">' + t('copyLink') + '</button></div></div>'
+      + '<div class="actions"><button type="button" class="secondary" data-copy="sheet:' + esc(s.id) + '">' + (IS_TEACHER ? t('copyStudent') : t('copyLink')) + '</button></div></div>'
       + (s.example ? '<p class="notice-inline">' + t('exampleNote') + '</p>' : '')
       + '<div class="layout"><div>'
-      + '<div class="panel"><h3>' + (left ? L('报名', 'Sign up') : L('报名（已满员，将进入候补）', 'Sign up (full — joins the waitlist)')) + '</h3>'
+      + (IS_TEACHER ? '' : '<div class="panel"><h3>' + (left ? L('报名', 'Sign up') : L('报名（已满员，将进入候补）', 'Sign up (full — joins the waitlist)')) + '</h3>'
       + '<label class="f" for="sname">' + t('yourName') + '</label><input class="f" id="sname" maxlength="40" placeholder="' + t('namePh') + '" autocomplete="name">'
       + '<div class="btnrow"><button type="button" class="primary" id="doSignup">' + t('signUp') + '</button><span class="err" id="sheetErr"></span></div>'
-      + '<p class="hintline">' + L('先到先得。名额满后，之后的报名按顺序进入候补。', 'First come, first served. When seats are full, later names join the waitlist in order.') + '</p></div>'
+      + '<p class="hintline">' + L('先到先得。名额满后，之后的报名按顺序进入候补。', 'First come, first served. When seats are full, later names join the waitlist in order.') + '</p></div>')
       + '<div class="panel"><h3>' + t('confirmed') + ' <span class="status' + (left ? '' : ' full') + '">' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</span></h3>'
       + (conf.length ? '<ol class="namelist">' + conf.map(li).join('') + '</ol>' : '<p class="hintline">' + t('none') + '</p>') + '</div>'
       + '<div class="panel"><h3>' + t('waitlist') + (wait.length ? ' · ' + wait.length + t('waitN') : '') + '</h3>'
@@ -705,7 +892,8 @@
       + '<td>' + (x.example ? '' : '<button type="button" class="rm" data-del="' + kind + ':' + esc(x.id) + '">' + t('remove') + '</button>') + '</td></tr>';
     app.innerHTML = '<div class="pagehead"><div><span class="kind">' + t('mine') + '</span><h1>' + t('mine') + '</h1><p class="meta">' + t('mineHint') + '</p></div>'
       + '<div class="actions"><a class="primary" href="#/new-poll">' + t('createPoll') + '</a><a class="secondary" href="#/new-sheet">' + t('createSheet') + '</a></div></div>'
-      + '<div class="panel"><table class="mine-table"><tbody>' + db.polls.map((p) => row('poll', p)).join('') + db.sheets.map((s) => row('sheet', s)).join('') + '</tbody></table></div>';
+      + '<div class="panel"><table class="mine-table"><tbody>' + db.polls.map((p) => row('poll', p)).join('') + db.sheets.map((s) => row('sheet', s)).join('') + '</tbody></table></div>'
+      + '<p class="localnote">' + t('localNote') + '</p>';
   }
 
   /* ---------- dialogs ---------- */
@@ -734,7 +922,16 @@
   /* ---------- render ---------- */
   let lastRoute = '';
   function render(scroll) {
+    if (chooserLessonRedirect()) return;
     const r = parseRoute();
+    if (IS_CHOOSER && r.name !== 'home') {
+      location.hash = '';
+      return;
+    }
+    if (teacherBlocked(r.name)) {
+      location.hash = '#/';
+      return;
+    }
     renderChrome(r);
     if (r.name === 'home') renderHome();
     else if (r.name === 'course') renderCourse(r.id);
@@ -746,7 +943,7 @@
     else if (r.name === 'mine') renderMine();
     $('#nav').classList.remove('open');
     if (r.name === 'home' && r.section && r.section !== 'home') {
-      const el = document.getElementById(r.section);
+      const el = document.getElementById(r.section) || document.getElementById(r.section === 'schedule' ? 'workshopCalendar' : r.section);
       if (el) el.scrollIntoView({ block: 'start' });
     } else if (scroll) window.scrollTo(0, 0);
     lastRoute = r.name + (r.id || '');
@@ -822,7 +1019,7 @@
     if (el.dataset.day) { calSel = el.dataset.day; $('#monthView').innerHTML = monthHtml(); $('#dayPlan').innerHTML = dayPlanHtml(); return; }
 
     const r = parseRoute();
-    if (el.dataset.slot && r.name === 'poll') {
+    if (el.dataset.slot && r.name === 'poll' && !IS_TEACHER) {
       const dr = draft[r.id];
       const k = el.dataset.slot;
       if (dr.slots.has(k)) dr.slots.delete(k); else dr.slots.add(k);
@@ -830,7 +1027,7 @@
       renderPoll(r.id);
       return;
     }
-    if (el.id === 'savePoll' && r.name === 'poll') {
+    if (el.id === 'savePoll' && r.name === 'poll' && !IS_TEACHER) {
       const p = db.polls.find((x) => x.id === r.id);
       const name = $('#pname').value.trim().replace(/\s+/g, ' ');
       if (!name) { $('#pollErr').textContent = t('needName'); $('#pname').focus(); return; }
@@ -843,7 +1040,7 @@
       save(); renderPoll(p.id); toast(t('savedAvail'));
       return;
     }
-    if (el.id === 'doSignup' && r.name === 'sheet') {
+    if (el.id === 'doSignup' && r.name === 'sheet' && !IS_TEACHER) {
       const s = db.sheets.find((x) => x.id === r.id);
       const name = $('#sname').value.trim().replace(/\s+/g, ' ');
       if (!name) { $('#sheetErr').textContent = t('needName'); $('#sname').focus(); return; }
@@ -854,7 +1051,7 @@
       save(); renderSheet(s.id); toast(wasFull ? t('waitOk') : t('signedOk'));
       return;
     }
-    if (el.dataset.cancel && r.name === 'sheet') {
+    if (el.dataset.cancel && r.name === 'sheet' && !IS_TEACHER) {
       const s = db.sheets.find((x) => x.id === r.id);
       const idx = s.signups.findIndex((x) => norm(x.name) === norm(el.dataset.cancel));
       if (idx < 0) return;
@@ -875,6 +1072,7 @@
     if (el.id === 'regBtn') { registerAccount(); return; }
     if (el.id === 'logoutBtn') { db.session = null; save(); render(false); toast(t('loggedOut')); return; }
     if (el.dataset.del) {
+      if (!IS_TEACHER) return;
       if (!confirm(t('confirmDel'))) return;
       const [kind, id] = el.dataset.del.split(':');
       if (kind === 'poll') db.polls = db.polls.filter((x) => x.id !== id); else db.sheets = db.sheets.filter((x) => x.id !== id);
@@ -886,7 +1084,14 @@
     if (e.target.id === 'vtz') { db.viewerTz = e.target.value; save(); const r = parseRoute(); const n = $('#pname'); if (n && draft[r.id]) draft[r.id].name = n.value; renderPoll(r.id); }
     if (e.target.id === 'gCourse') { const c = courseOf(e.target.value); if (c && !$('#gTitle').value) $('#gTitle').value = L(c.title, c.en); }
     if (e.target.id === 'fCourse') { const c = courseOf(e.target.value); if (c && !$('#fTitle').value) $('#fTitle').value = L(c.title, c.en); }
-    if (e.target.id === 'pname') {
+    if (e.target.id === 'calCourse') {
+      const c = courseOf(e.target.value);
+      if (c) {
+        if (!$('#calTitle').value) $('#calTitle').value = L(c.title, c.en);
+        if ($('#calDur') && !$('#calDur').value) $('#calDur').value = String(c.duration);
+      }
+    }
+    if (e.target.id === 'pname' && !IS_TEACHER) {
       const r = parseRoute();
       const p = db.polls.find((x) => x.id === r.id);
       if (!p) return;
@@ -899,7 +1104,7 @@
   });
   document.addEventListener('input', (e) => {
     const r = parseRoute();
-    if (e.target.id === 'pname' && draft[r.id]) draft[r.id].name = e.target.value;
+    if (e.target.id === 'pname' && !IS_TEACHER && draft[r.id]) draft[r.id].name = e.target.value;
   });
 
   function registerAccount() {
@@ -916,6 +1121,7 @@
     e.preventDefault();
     const f = e.target;
     if (f.id === 'pollForm') {
+      if (!IS_TEACHER) return;
       const title = $('#fTitle').value.trim();
       const typed = $('#fDate').value;
       if (typed && !newDates.includes(typed)) { newDates.push(typed); newDates.sort(); }
@@ -932,7 +1138,28 @@
       newDates = [];
       save(); location.hash = '#/poll/' + id; toast(t('created'));
     }
+    if (f.id === 'calPublish') {
+      if (!IS_TEACHER) return;
+      const course = $('#calCourse').value;
+      const picked = courseOf(course);
+      const title = $('#calTitle').value.trim() || (picked ? L(picked.title, picked.en) : '');
+      const seats = Number($('#calSeats').value);
+      if (!title) { $('#calErr').textContent = t('needTitle'); return; }
+      if (!$('#calTime').value) { $('#calErr').textContent = t('needDateTime'); return; }
+      if (!Number.isInteger(seats) || seats < 1 || seats > 200) { $('#calErr').textContent = t('seatsBad'); return; }
+      const id = uid('sheet');
+      const dur = Number($('#calDur').value) || (picked ? picked.duration : null);
+      db.sheets.push({ id, example: false, course: course || '', title, titleEn: '', date: calSel, time: $('#calTime').value, duration: dur,
+        place: $('#calPlace').value.trim(), placeEn: '', seats, details: $('#calDet').value.trim(), detailsEn: '', owner: db.session || 'Amy L', createdAt: Date.now(), signups: [] });
+      db.owned.push(id);
+      save();
+      $('#monthView').innerHTML = monthHtml();
+      $('#dayPlan').innerHTML = dayPlanHtml();
+      toast(t('publishedOk'));
+      return;
+    }
     if (f.id === 'sheetForm') {
+      if (!IS_TEACHER) return;
       const title = $('#gTitle').value.trim();
       const seats = Number($('#gSeats').value);
       if (!title) { $('#formErr').textContent = t('needTitle'); return; }

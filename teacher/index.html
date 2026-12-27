@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fff9ef">
+<title>Amylcoffee.com · 教师版 · 约课</title>
+<link rel="icon" href="../assets/favicon.svg">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body data-role="teacher">
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-14 4h1m3 0h1m3 0h1m-9 3.5h1m3 0h1"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><ellipse cx="12" cy="12" rx="4" ry="9.3"/><path d="M3 12h18"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h19M15 6l6 6-6 6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M3.1 5.65A5.4 5.4 0 0112 6.9a5.4 5.4 0 018.9-1.25c2.75 3.3 1.12 7.22-1.5 9.69L12 21l-7.4-5.66C2 12.87.4 8.95 3.1 5.65Z"/></symbol>
+<symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-1.5c0-6.4 13-6.4 13 0V20m-.6-15c3.9.3 4.2 5.6.4 6.2m2.4 3c2.5.7 4 2 4 4.8"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></symbol>
+<symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="ticket" viewBox="0 0 24 24"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0Q13.2 10.8 23 12Q13.2 13 12 24Q10.8 13 1 12Q10.8 10.8 12 0"/></symbol>
+<symbol id="sprig" viewBox="0 0 85 42">
+<g stroke="#495739" fill="none" stroke-linecap="round"><path d="M80 24Q48 22 10 13M46 21Q30 25 8 30M58 22Q44 13 27 4"/>
+<path stroke="#667249" d="M37 20l-18 8m14-9L12 24m17-6L9 20m13-3L2 15m23 2L8 9m21 9L16 7m19 13L23 9m16 11L30 9m12 10L37 8M37 23l-15 9m10-8-19 9m10-7L8 32m18-7L12 25m18 0L18 22M48 17 33 14m12 0L26 9m10 0L22 3m19 9-9-10m15 13L38 2m13 15L45 5m11 15L51 9"/>
+<path fill="#334e35" d="M71 23Q56 21 54 5q17 4 17 18Zm-9 0q-9 14-27 9 10-12 27-9Zm9 2q-4 11-18 14 2-9 18-14Z"/>
+<path stroke="#b5a467" d="m68 19-11-11m0 17-17 6m24-1-9 7"/></g>
+<g fill="#b22720" stroke="#852119" stroke-width=".7"><circle cx="72" cy="19" r="4.7"/><circle cx="69" cy="27" r="4.2"/><circle cx="78" cy="26" r="4.8"/></g>
+<path stroke="#ffd6a0" stroke-width="1.8" stroke-linecap="round" d="M70 17h1m-4 9h.6m8.9-2h1"/>
+</symbol>
+</defs></svg>
+<header><div class="bar wrap">
+<a href="#/" class="logo"><img src="../assets/logo-header.svg" width="47" height="47" alt=""><span>AMYL <i>Coffee</i></span></a>
+<nav id="nav" aria-label="主导航"></nav>
+<div class="utilities">
+<button class="lang" id="lang" type="button"><svg class="ic"><use href="#globe"/></svg><span>EN</span></button>
+<button class="my" id="my" type="button"><svg class="ic"><use href="#heart"/></svg><span>我的收藏</span></button>
+<a class="acct" id="acctLink" href="#/account">登录</a>
+<button class="hamb" aria-controls="nav" aria-expanded="false" aria-label="菜单" id="menuBtn" type="button"><svg class="ic"><use href="#menu"/></svg></button>
+</div></div></header>
+<main id="app" tabindex="-1"></main>
+<footer><div class="wrap"><a class="logo" href="#/"><img src="../assets/logo-footer.svg" width="40" height="40" alt=""><span>AMYL <i>Coffee</i></span></a><span class="footinfo">Melbourne &nbsp; · &nbsp; Australia</span><span id="footStatus"></span></div>
+<div class="wrap foot-local"><span id="footNote"></span><a class="linkish" id="choiceLink" href="../"></a><a class="linkish" id="roleSwitch" href="../student/"></a><button type="button" class="linkish" id="resetBtn"></button></div></footer>
+<dialog id="popup" aria-labelledby="dlgTitle"><div id="contents"></div></dialog>
+<div role="status" aria-live="polite" id="toast"></div>
+<noscript>请开启 JavaScript 查看课程与约课。 Please enable JavaScript.</noscript>
+<script src="../app.js"></script>
+</body>
+</html>
