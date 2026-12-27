@@ -276,13 +276,14 @@
     orderTotal: ['合计', 'Total'], confirmCheckout: ['确认结算', 'Confirm checkout'],
     receiptTitle: ['结算完成', 'Checkout complete'],
     receiptLead: ['这笔预约已在本浏览器记为已结算。', 'This booking is recorded as settled in this browser.'],
-    receiptPreview: ['预览记录：没有发生真实付款。', 'Preview record: no real payment was taken.'],
+    receiptPreview: ['预览记录：没有发生真实付款，也没有收集银行卡信息。', 'Preview record: no real payment was taken, and no card details were collected.'],
     backToClass: ['返回课次', 'Back to class'],
     goCheckout: ['去结算', 'Go to checkout'],
     joinWait: ['加入候补', 'Join waitlist'],
     waitLead: ['名额已满。加入候补不会占用已付款名额，也不会结算。', 'This class is full. Joining the waitlist does not hold a paid seat and does not check out.'],
     needPrice: ['教师尚未设定价格，暂时不能结算。', 'The teacher has not set a price yet, so checkout is not available.'],
     settledStatus: ['已结算', 'Settled'], waitStatus: ['候补', 'Waitlist'], promotedStatus: ['候补递补', 'Moved up from waitlist'],
+    bookingStatus: ['状态', 'Status'],
     settledAmount: ['结算金额', 'Amount'], settledSum: ['已结算合计', 'Settled total'],
     fullCheckout: ['名额已满，不能确认已付款名额。你可以返回课次加入候补。', 'This class is full, so a paid seat cannot be confirmed. Go back to the class to join the waitlist.'],
     teacherBookHint: ['学员买单结算后，这里会显示名字、状态和金额。', 'After a student checks out, their name, status and amount appear here.'],
@@ -725,11 +726,12 @@
     const list = sheetsOn(calSel);
     const items = list.map((s) => {
       const left = Math.max(0, s.seats - confirmedOf(s).length);
-      const action = IS_TEACHER ? t('open') : t('bookTime');
+      const priced = parsePrice(s.price) != null;
+      const action = IS_TEACHER ? t('open') : (!left ? t('joinWait') : (priced ? t('bookTime') : t('open')));
       return '<div class="plan-item"><div class="plan-course"><strong>' + esc(titleOf(s)) + '</strong> ' + exBadge(s)
         + '<time>' + esc(s.time) + '</time></div>'
         + '<p class="plan-meta">' + esc(placeOf(s) || '—') + ' · ' + esc(priceText(s)) + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</p>'
-        + '<a class="plan-book" href="#/' + (!IS_TEACHER && left && parsePrice(s.price) != null ? 'checkout' : 'sheet') + '/' + encodeURIComponent(s.id) + '">' + action + '</a></div>';
+        + '<a class="plan-book" href="#/' + (!IS_TEACHER && left && priced ? 'checkout' : 'sheet') + '/' + encodeURIComponent(s.id) + '">' + action + '</a></div>';
     }).join('');
     let extra = '';
     if (IS_TEACHER) {
@@ -988,7 +990,7 @@
       + '<div><dt>' + t('orderDate') + '</dt><dd>' + esc(fmtLong(s.date)) + '</dd></div>'
       + '<div><dt>' + t('orderTime') + '</dt><dd>' + esc(s.time) + ' · ' + t('melbTime') + '</dd></div>'
       + '<div><dt>' + t('yourName') + '</dt><dd>' + esc(rec.name) + '</dd></div>'
-      + '<div><dt>' + t('settledStatus') + '</dt><dd>' + esc(statusLabel(rec)) + '</dd></div>'
+      + '<div><dt>' + t('bookingStatus') + '</dt><dd>' + esc(statusLabel(rec)) + '</dd></div>'
       + '<div><dt>' + t('orderTotal') + '</dt><dd>' + esc(money(rec.amount)) + '</dd></div>'
       + '</dl>'
       + '<div class="btnrow"><a class="primary" href="#/sheet/' + encodeURIComponent(s.id) + '">' + t('backToClass') + '</a>'
@@ -1246,7 +1248,7 @@
       const amount = parsePrice(s.price);
       s.signups.push({ name, at: Date.now(), status: 'settled', amount, settledAt: Date.now() });
       db.myNames[s.id] = [].concat(db.myNames[s.id] || []).concat(name);
-      save(); location.hash = '#/receipt/' + encodeURIComponent(s.id); toast(t('signedOk'));
+      save(); location.hash = '#/receipt/' + encodeURIComponent(s.id);
       return;
     }
     if (el.dataset.cancel && r.name === 'sheet' && !IS_TEACHER) {
