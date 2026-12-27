@@ -28,6 +28,49 @@
   };
 
   const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3);
+  function parsePrice(v) {
+    if (v === '' || v == null) return null;
+    const n = typeof v === 'number' ? v : Number(String(v).trim());
+    if (!Number.isFinite(n) || n < 0 || n > 99999) return null;
+    return Math.round(n * 100) / 100;
+  }
+  function normalizeSignup(r, idx, seats, price) {
+    const wait = idx >= seats;
+    const amount = r && r.amount != null ? parsePrice(r.amount) : (wait ? 0 : (price || 0));
+    return {
+      name: r && r.name,
+      at: (r && r.at) || Date.now(),
+      status: (r && r.status) || (wait ? 'waitlist' : 'settled'),
+      amount: amount == null ? 0 : amount,
+      settledAt: (r && r.settledAt) || (!wait ? ((r && r.at) || Date.now()) : null)
+    };
+  }
+  function normalizeSheet(s) {
+    if (!s || typeof s !== 'object') return s;
+    if (s.example && (s.price == null || s.price === '')) {
+      s.price = s.id === 'example-sheet-latte' ? 68 : 48;
+    }
+    s.price = parsePrice(s.price);
+    s.currency = s.currency || 'AUD';
+    const seats = Number(s.seats) || 0;
+    s.signups = Array.isArray(s.signups) ? s.signups.map((r, i) => normalizeSignup(r, i, seats, s.price)) : [];
+    return s;
+  }
+  function reindexSignups(s) {
+    s.signups.forEach((r, i) => {
+      if (i < s.seats) {
+        if (r.status === 'waitlist') {
+          r.status = 'promoted';
+          r.amount = 0;
+          r.settledAt = Date.now();
+        }
+      } else {
+        r.status = 'waitlist';
+        r.amount = 0;
+        r.settledAt = null;
+      }
+    });
+  }
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n, cl = 'ic') => '<svg class="' + cl + '" aria-hidden="true"><use href="#' + n + '"/></svg>';
   const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -74,27 +117,33 @@
       sheets: [
         {
           id: 'example-sheet-cupping', example: true, course: 'cupping',
-          title: '咖啡风味杯测 · 报名', titleEn: 'Sensory Cupping · Sign-up',
+          title: '咖啡风味杯测 · 结算', titleEn: 'Sensory Cupping · Checkout',
           date: '2027-01-23', time: '14:00', duration: 75,
-          place: '墨尔本', placeEn: 'Melbourne', seats: 6,
-          details: '示例报名表：并排品尝三支来自不同产区的咖啡，练习闻香、破渣和啜吸。',
-          detailsEn: 'Example sign-up: taste three coffees side by side and practise smelling, breaking the crust and slurping.',
+          place: '墨尔本', placeEn: 'Melbourne', seats: 6, price: 48, currency: 'AUD',
+          details: '示例结算课次：并排品尝三支来自不同产区的咖啡，练习闻香、破渣和啜吸。示例价格仅用于演示买单结算。',
+          detailsEn: 'Example checkout class: taste three coffees side by side and practise smelling, breaking the crust and slurping. The example price is only for this checkout preview.',
           owner: 'Amy L', createdAt: 3,
           signups: [
-            { name: '示例学员 A', at: 1 }, { name: '示例学员 C', at: 2 }, { name: '示例学员 D', at: 3 }
+            { name: '示例学员 A', at: 1, status: 'settled', amount: 48 },
+            { name: '示例学员 C', at: 2, status: 'settled', amount: 48 },
+            { name: '示例学员 D', at: 3, status: 'settled', amount: 48 }
           ]
         },
         {
           id: 'example-sheet-latte', example: true, course: 'latte',
-          title: '圣诞拉花工坊 · 报名', titleEn: 'Festive Latte Art · Sign-up',
+          title: '圣诞拉花工坊 · 结算', titleEn: 'Festive Latte Art · Checkout',
           date: '2027-01-24', time: '10:30', duration: 120,
-          place: '墨尔本', placeEn: 'Melbourne', seats: 4,
-          details: '示例报名表：从打出细腻奶泡开始，练习融合、摆动与收尾。名额满后按报名顺序进入候补。',
-          detailsEn: 'Example sign-up: texture silky milk and practise the pour. When seats are full, later names join the waitlist in order.',
+          place: '墨尔本', placeEn: 'Melbourne', seats: 4, price: 68, currency: 'AUD',
+          details: '示例结算课次：从打出细腻奶泡开始，练习融合、摆动与收尾。名额满后按顺序进入候补。示例价格仅用于演示买单结算。',
+          detailsEn: 'Example checkout class: texture silky milk and practise the pour. When seats are full, later names join the waitlist in order. The example price is only for this checkout preview.',
           owner: 'Amy L', createdAt: 4,
           signups: [
-            { name: '示例学员 A', at: 1 }, { name: '示例学员 B', at: 2 }, { name: '示例学员 E', at: 3 },
-            { name: '示例学员 F', at: 4 }, { name: '示例学员 G', at: 5 }, { name: '示例学员 C', at: 6 }
+            { name: '示例学员 A', at: 1, status: 'settled', amount: 68 },
+            { name: '示例学员 B', at: 2, status: 'settled', amount: 68 },
+            { name: '示例学员 E', at: 3, status: 'settled', amount: 68 },
+            { name: '示例学员 F', at: 4, status: 'settled', amount: 68 },
+            { name: '示例学员 G', at: 5, status: 'waitlist', amount: 0 },
+            { name: '示例学员 C', at: 6, status: 'waitlist', amount: 0 }
           ]
         }
       ]
@@ -107,7 +156,7 @@
     if (!d || typeof d !== 'object') d = {};
     const ex = examples();
     d.polls = Array.isArray(d.polls) ? d.polls : ex.polls;
-    d.sheets = Array.isArray(d.sheets) ? d.sheets : ex.sheets;
+    d.sheets = (Array.isArray(d.sheets) ? d.sheets : ex.sheets).map(normalizeSheet);
     d.accounts = Array.isArray(d.accounts) ? d.accounts : [];
     d.likes = Array.isArray(d.likes) ? d.likes : [];
     d.owned = Array.isArray(d.owned) ? d.owned : [];
@@ -143,24 +192,24 @@
     approx: ['约 ', 'Approx. '], mins: [' 分钟', ' min'], melbourne: ['墨尔本', 'Melbourne'],
     closed: ['暂未开放报名', 'Bookings not open yet'], details: ['课程详情', 'Details'],
     bookTitle: ['约课', 'Book a class'],
-    pollKind: ['时间投票', 'Time poll'], sheetKind: ['报名表', 'Sign-up sheet'],
+    pollKind: ['时间投票', 'Time poll'], sheetKind: ['结算课次', 'Checkout class'],
     pollLead: ['时间还没定？一起找出大家都方便的时间。', 'Time not decided yet? Find a time everyone can make.'],
     pollDesc: ['Amy L 列出候选日期和时段，学员打开链接、填写名字，勾选自己有空的时段。颜色越深，有空的人越多；人最多的时段会被标出。', 'Amy L lists candidate days and time slots. Students open the link, enter a name and tick the slots they are free. Darker cells mean more people are free, and the fullest slot is marked.'],
     pollSteps: [['发起：课程名、地点或线上、时段长度、日期、最早和最晚时间', 'Create: class name, place or online, slot length, dates, earliest and latest hour'], ['分享一个链接给学员', 'Share one link with students'], ['查看结果，颜色最深的就是最合适的时间', 'Read the result: the darkest slot is the best time']],
-    sheetLead: ['时间和地点已定，按先到先得报名。', 'Time and place are set. Seats go first come, first served.'],
-    sheetDesc: ['Amy L 设定课程、日期、时间、地点和名额。学员填写名字即可报名，显示剩余名额；名额满后，之后的报名按顺序进入候补名单。', 'Amy L sets the class, date, time, place and seats. Students sign up with a name and see the remaining seats. When seats are full, later names join the waitlist in order.'],
-    sheetSteps: [['发起：课程名、日期、时间、地点、名额、说明', 'Create: class name, date, time, place, seats, details'], ['分享一个链接给学员', 'Share one link with students'], ['满员后自动进入候补，有人取消时按顺序递补', 'When full, new names wait; if someone cancels, the first on the waitlist moves up']],
-    seeExamples: ['查看示例', 'See examples'], createPoll: ['发起时间投票', 'Create a time poll'], createSheet: ['创建报名表', 'Create a sign-up sheet'],
-    exPolls: ['示例时间投票', 'Example time polls'], exSheets: ['示例报名表', 'Example sign-up sheets'],
-    example: ['示例', 'Example'], exampleNote: ['标有「示例」的课程和日期只用于演示本地预览，不是正式排期。', 'Items marked “Example” and their dates are for this local preview only, not a published schedule.'],
-    respondents: [' 人已回复', ' replied'], signed: [' 人已报名', ' signed up'], seatsLeft: ['剩余 ', ''], seatsLeft2: [' 个名额', ' seats left'], full: ['已满员', 'Full'], waitN: [' 人候补', ' on waitlist'],
-    localNote: ['本地预览：所有投票和报名只保存在当前浏览器里，不会同步到其他设备，也不会发送邮件或收款。', 'Local preview: polls and sign-ups are saved only in this browser. They do not sync to other devices, and nothing is emailed or charged.'],
+    sheetLead: ['时间和地点已定，学员买单结算后保留名额。', 'Time and place are set. A seat is held after checkout.'],
+    sheetDesc: ['Amy L 设定课程、日期、时间、地点、名额和价格。学员核对订单后确认结算；名额满后，之后的名字按顺序进入候补名单，不会记为已付款名额。', 'Amy L sets the class, date, time, place, seats and price. Students review the order and confirm checkout. When seats are full, later names join the waitlist and are not recorded as a paid seat.'],
+    sheetSteps: [['发起：课程名、日期、时间、地点、名额、价格、说明', 'Create: class name, date, time, place, seats, price, details'], ['分享一个链接给学员', 'Share one link with students'], ['满员后进入候补，有人取消时按顺序递补', 'When full, new names wait; if someone cancels, the first on the waitlist moves up']],
+    seeExamples: ['查看示例', 'See examples'], createPoll: ['发起时间投票', 'Create a time poll'], createSheet: ['创建结算课次', 'Create a checkout class'],
+    exPolls: ['示例时间投票', 'Example time polls'], exSheets: ['示例结算课次', 'Example checkout classes'],
+    example: ['示例', 'Example'], exampleNote: ['标有「示例」的课程、日期和价格只用于演示本地预览，不是正式排期或真实学费。', 'Items marked “Example”, including dates and prices, are for this local preview only. They are not a published schedule or real tuition.'],
+    respondents: [' 人已回复', ' replied'], signed: [' 人已结算', ' settled'], seatsLeft: ['剩余 ', ''], seatsLeft2: [' 个名额', ' seats left'], full: ['已满员', 'Full'], waitN: [' 人候补', ' on waitlist'],
+    localNote: ['本地预览：所有投票和结算只保存在当前浏览器里，不会同步到其他设备，也不会发送邮件。结算页只是预览，不会收取真实款项，也不会收集银行卡信息。', 'Local preview: polls and checkouts are saved only in this browser. They do not sync to other devices, and nothing is emailed. Checkout is a preview: no real payment is taken and no card details are collected.'],
     reservations: ['课程预约', 'Reservations'], soon: ['下期课程，敬请期待', 'More dates coming soon'],
     soonText: ['你可以先收藏感兴趣的课程。开放报名后，这里会显示 Humanitix 活动链接。', 'Save your favourite classes. Humanitix links will appear here when bookings open.'],
     viewCourses: ['查看课程', 'Explore classes'], haveTicket: ['已经有票了？', 'Already have a ticket?'],
     ticketText: ['按票面信息保存上课时间。添加日历不会占用名额，也不会产生费用。', 'Save the time printed on your ticket. A calendar entry does not reserve a place or take payment.'],
     addCal: ['添加到 Google 日历', 'Add to Google Calendar'],
-    onsite: ['站内约课', 'Book on this site'], onsiteText: ['时间未定用「时间投票」，时间已定用「报名表」。', 'Use a time poll when the time is open, or a sign-up sheet when it is fixed.'],
+    onsite: ['站内约课', 'Book on this site'], onsiteText: ['时间未定用「时间投票」，时间已定用「买单结算」。', 'Use a time poll when the time is open, or checkout when it is fixed.'],
     goBooking: ['前往约课', 'Go to booking'],
     calTitle: ['课程日历', 'Class calendar'], melbTime: ['墨尔本当地时间', 'Melbourne time'], today: ['今天', 'Today'],
     prevM: ['上个月', 'Previous month'], nextM: ['下个月', 'Next month'],
@@ -172,28 +221,28 @@
     back: ['返回首页', 'Back to home'], copyLink: ['复制链接', 'Copy link'], copied: ['链接已复制', 'Link copied'],
     copyStudent: ['复制学员链接', 'Copy student link'],
     shareHint: ['把这个链接发给学员即可打开这一页。本地预览中，对方需要在同一浏览器里才能看到数据。', 'Send this link to students to open this page. In this local preview, others only see the data in the same browser.'],
-    shareHintTeacher: ['这是学员版链接。发给学员后，他们会打开学生版页面来勾选时间或报名。本地预览中，对方需要在同一浏览器里才能看到数据。', 'This is the student link. Students open the student page to mark times or sign up. In this local preview, others only see the data in the same browser.'],
+    shareHintTeacher: ['这是学员版链接。发给学员后，他们会打开学生版页面来勾选时间或买单结算。本地预览中，对方需要在同一浏览器里才能看到数据。', 'This is the student link. Students open the student page to mark times or check out. In this local preview, others only see the data in the same browser.'],
     roleStudent: ['学生版', 'Student'], roleTeacher: ['教师版', 'Teacher'],
     toTeacher: ['教师版', 'Teacher version'], toStudent: ['学生版', 'Student version'],
     teacherLead: ['点选日历上的日期，直接发布当天的上课时间。学员会在学生版日历里看到这些时间。', 'Pick a date on the calendar and publish that day’s class time. Students see the published times on the student calendar.'],
     teacherNote: ['教师版和学员版分开。本页只是本地预览里的教师入口，没有密码保护。', 'Teacher and student versions are separate. This page is a local preview entrance for the teacher and is not password-protected.'],
-    studentLead: ['在日历上选择已发布的上课时间，然后报名。', 'Choose a published class time on the calendar, then sign up.'],
+    studentLead: ['在日历上选择已发布的上课时间，然后买单结算。', 'Choose a published class time on the calendar, then check out.'],
     goCourses: ['浏览课程', 'Explore classes'],
     teacherOnly: ['这一页属于教师版。', 'This page belongs to the teacher version.'],
     chooseTitle: ['请选择入口', 'Choose a version'],
     chooseLead: ['教师版用来发布上课时间，学生版用来选时间上课。', 'Teachers publish class times. Students choose a time and book a class.'],
     teacherChoice: ['发布上课时间，并在日历上查看已发布的场次。', 'Publish class times and see them on the calendar.'],
-    studentChoice: ['在日历上选择上课时间并报名。', 'Choose a class time on the calendar and sign up.'],
+    studentChoice: ['在日历上选择上课时间并买单结算。', 'Choose a class time on the calendar and check out.'],
     enterTeacher: ['进入教师版', 'Open teacher version'],
     enterStudent: ['进入学生版', 'Open student version'],
     backChoice: ['重新选择', 'Choose again'],
     publishDay: ['发布这一天的上课时间', 'Publish a class time for this day'],
     publishBtn: ['发布到日历', 'Publish to calendar'],
     publishedOk: ['已发布到日历', 'Published to the calendar'],
-    bookTime: ['报名这一场', 'Book this class'],
+    bookTime: ['去结算', 'Check out'],
     pickTime: ['选择上课时间', 'Choose a class time'],
-    calTeacherHint: ['点选日期后，可在下方发布当天的课程、时间和名额。', 'Select a date, then publish the class, time and seats below.'],
-    calStudentHint: ['点选有红点的日期，选择上课时间后报名。', 'Select a date with a red dot, then choose a class time to sign up.'],
+    calTeacherHint: ['点选日期后，可在下方发布当天的课程、时间、名额和价格。', 'Select a date, then publish the class, time, seats and price below.'],
+    calStudentHint: ['点选有红点的日期，选择上课时间后买单结算。', 'Select a date with a red dot, then choose a class time to check out.'],
     yourName: ['你的名字', 'Your name'], namePh: ['填写名字', 'Enter your name'],
     saveAvail: ['保存我的时间', 'Save my availability'], savedAvail: ['已保存你的空闲时间', 'Your availability is saved'],
     needName: ['请先填写名字。', 'Please enter your name first.'],
@@ -209,13 +258,35 @@
     minutes: [' 分钟', ' min'], create: ['创建并生成链接', 'Create and get link'],
     needTitle: ['请填写课程名称。', 'Please enter a class name.'], needDates: ['请至少添加一个日期。', 'Add at least one date.'],
     badHours: ['最晚结束时间要晚于最早开始时间，并至少容纳一个时段。', 'The latest end must be after the earliest start and fit at least one slot.'],
-    date: ['日期', 'Date'], time: ['时间', 'Time'], seats: ['名额', 'Seats'], detailLabel: ['课程说明', 'Details'], duration: ['时长（分钟）', 'Duration (minutes)'],
-    remaining: ['剩余名额', 'Seats left'], confirmed: ['已报名', 'Signed up'], waitlist: ['候补名单', 'Waitlist'],
-    signUp: ['报名', 'Sign up'], signedOk: ['报名成功，已为你保留名额。', 'You are signed up. Your seat is held.'],
-    waitOk: ['名额已满，你已加入候补名单。', 'Seats are full. You are on the waitlist.'],
-    dupName: ['这个名字已经报名了。', 'This name is already signed up.'],
+    date: ['日期', 'Date'], time: ['时间', 'Time'], seats: ['名额', 'Seats'], priceLabel: ['价格（澳元）', 'Price (AUD)'],
+    detailLabel: ['课程说明', 'Details'], duration: ['时长（分钟）', 'Duration (minutes)'],
+    remaining: ['剩余名额', 'Seats left'], confirmed: ['已结算', 'Settled'], waitlist: ['候补名单', 'Waitlist'],
+    signUp: ['确认结算', 'Confirm checkout'], signedOk: ['结算完成，已为你保留名额。', 'Checkout complete. Your seat is held.'],
+    waitOk: ['名额已满，你已加入候补名单。候补不会记为已付款名额。', 'Seats are full. You are on the waitlist. A waitlist place is not a paid seat.'],
+    dupName: ['这个名字已经结算或候补了。', 'This name is already checked out or on the waitlist.'],
     cancel: ['取消', 'Cancel'], none: ['暂无', 'None yet'],
     seatsBad: ['名额请填写 1 到 200 之间的整数。', 'Enter a whole number of seats from 1 to 200.'],
+    priceBad: ['请填写 0 到 99999 之间的价格。', 'Enter a price from 0 to 99999.'],
+    examplePrice: ['示例价格', 'Example price'],
+    checkoutKind: ['买单结算', 'Checkout'],
+    checkoutTitle: ['核对订单', 'Review order'],
+    checkoutLead: ['请核对课程、日期、时间和金额，填写名字后确认结算。', 'Review the class, date, time and amount, enter your name, then confirm checkout.'],
+    previewPay: ['这是预览结算：不会收取真实款项，也不会收集银行卡号或其他支付信息。确认后，这笔预约只记在当前浏览器里。', 'This is a preview checkout: no real payment is taken, and no card number or other payment details are collected. After you confirm, the booking is stored only in this browser.'],
+    orderClass: ['课程', 'Class'], orderDate: ['日期', 'Date'], orderTime: ['时间', 'Time'], orderPrice: ['单价', 'Price'],
+    orderTotal: ['合计', 'Total'], confirmCheckout: ['确认结算', 'Confirm checkout'],
+    receiptTitle: ['结算完成', 'Checkout complete'],
+    receiptLead: ['这笔预约已在本浏览器记为已结算。', 'This booking is recorded as settled in this browser.'],
+    receiptPreview: ['预览记录：没有发生真实付款，也没有收集银行卡信息。', 'Preview record: no real payment was taken, and no card details were collected.'],
+    backToClass: ['返回课次', 'Back to class'],
+    goCheckout: ['去结算', 'Go to checkout'],
+    joinWait: ['加入候补', 'Join waitlist'],
+    waitLead: ['名额已满。加入候补不会占用已付款名额，也不会结算。', 'This class is full. Joining the waitlist does not hold a paid seat and does not check out.'],
+    needPrice: ['教师尚未设定价格，暂时不能结算。', 'The teacher has not set a price yet, so checkout is not available.'],
+    settledStatus: ['已结算', 'Settled'], waitStatus: ['候补', 'Waitlist'], promotedStatus: ['候补递补', 'Moved up from waitlist'],
+    bookingStatus: ['状态', 'Status'],
+    settledAmount: ['结算金额', 'Amount'], settledSum: ['已结算合计', 'Settled total'],
+    fullCheckout: ['名额已满，不能确认已付款名额。你可以返回课次加入候补。', 'This class is full, so a paid seat cannot be confirmed. Go back to the class to join the waitlist.'],
+    teacherBookHint: ['学员买单结算后，这里会显示名字、状态和金额。', 'After a student checks out, their name, status and amount appear here.'],
     needDateTime: ['请填写日期和时间。', 'Please enter the date and time.'],
     account: ['账户', 'Account'], displayName: ['显示名称', 'Display name'], password: ['密码', 'Password'],
     register: ['注册', 'Create account'], logout: ['退出登录', 'Sign out'],
@@ -237,7 +308,7 @@
     ownerOnly: ['仅发起人可见', 'Organiser only'],
     you: ['（我）', ' (me)'],
     promoted: ['已取消，候补第一位已递补。', 'Cancelled. The first person on the waitlist moved up.'],
-    cancelled: ['已取消报名', 'Sign-up cancelled'],
+    cancelled: ['已取消预约', 'Booking cancelled'],
     restored: ['示例课程已恢复', 'Example lessons restored'],
     votes: [' 人有空', ' free'],
     slotOf: ['时段', 'Slot'],
@@ -246,7 +317,7 @@
     editMine: ['修改我的时间', 'Edit my availability'],
     linkLabel: ['分享链接', 'Share link'],
     newPollTitle: ['发起时间投票', 'Create a time poll'],
-    newSheetTitle: ['创建报名表', 'Create a sign-up sheet'],
+    newSheetTitle: ['创建结算课次', 'Create a checkout class'],
     coursePick: ['关联课程（可选）', 'Related class (optional)'],
     noneOpt: ['不关联', 'None'],
     lockedHint: ['结果仅发起人可见。学员版不会显示这些结果。', 'Results are visible only to the organiser. The student version does not show them.']
@@ -255,6 +326,23 @@
   const L = (zh, en) => (db.lang === 'en' ? en : zh);
   const titleOf = (x) => (db.lang === 'en' && x.titleEn ? x.titleEn : x.title);
   const placeOf = (x) => (db.lang === 'en' && x.placeEn ? x.placeEn : x.place) || '';
+  function money(n) {
+    const v = parsePrice(n);
+    if (v == null) return L('价格待定', 'Price not set');
+    return 'A$' + (Number.isInteger(v) ? String(v) : v.toFixed(2));
+  }
+  function priceText(s) {
+    const label = money(s && s.price);
+    return s && s.example && parsePrice(s.price) != null ? t('examplePrice') + ' ' + label : label;
+  }
+  function settledTotal(s) {
+    return confirmedOf(s).reduce((sum, r) => sum + (r.status === 'settled' ? (parsePrice(r.amount) || 0) : 0), 0);
+  }
+  function statusLabel(r) {
+    if (r.status === 'waitlist') return t('waitStatus');
+    if (r.status === 'promoted') return t('promotedStatus');
+    return t('settledStatus');
+  }
 
   /* ---------- dates & time zones ---------- */
   const pad = (n) => String(n).padStart(2, '0');
@@ -359,7 +447,7 @@
     if (q.get('poll')) return { name: 'poll', id: q.get('poll') };
     if (q.get('sheet')) return { name: 'sheet', id: q.get('sheet') };
     const h = location.hash || '';
-    const m = h.match(/^#\/(poll|sheet)\/([^/?#]+)/);
+    const m = h.match(/^#\/(poll|sheet|checkout|receipt)\/([^/?#]+)/);
     if (m) return { name: m[1], id: decodeURIComponent(m[2]) };
     const mc = h.match(/^#\/course\/([^/?#]+)/);
     if (mc) return { name: 'course', id: decodeURIComponent(mc[1]) };
@@ -415,7 +503,7 @@
           ['#/', t('navHome'), route.name === 'home'],
           ['#/courses', t('navCourses'), route.name === 'course'],
           ['#/schedule', t('calTitle'), route.section === 'schedule'],
-          ['#/booking', t('navBook'), ['poll', 'sheet'].includes(route.name)]
+          ['#/booking', t('navBook'), ['poll', 'sheet', 'checkout', 'receipt'].includes(route.name)]
         ];
     $('#nav').innerHTML = nav.map(([href, label, on]) => '<a href="' + href + '"' + (on ? ' class="active"' : '') + '>' + label + '</a>').join('');
     $('#lang span').textContent = db.lang === 'en' ? '中' : 'EN';
@@ -436,8 +524,15 @@
       choice.href = roleHref('chooser');
       choice.textContent = t('backChoice');
     }
-    document.querySelectorAll('.logo span').forEach((el) => {
-      el.innerHTML = 'AMYL <i>Coffee</i>' + (IS_CHOOSER ? '' : '<span class="rolebadge">' + (IS_TEACHER ? t('roleTeacher') : t('roleStudent')) + '</span>');
+    document.querySelectorAll('header .logo').forEach((el) => {
+      let badge = el.querySelector('.rolebadge');
+      if (IS_CHOOSER) { if (badge) badge.remove(); return; }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'rolebadge';
+        el.appendChild(badge);
+      }
+      badge.textContent = IS_TEACHER ? t('roleTeacher') : t('roleStudent');
     });
     document.title = IS_TEACHER
       ? (db.lang === 'en' ? 'Amylcoffee.com · Teacher · Booking' : 'Amylcoffee.com · 教师版 · 约课')
@@ -461,7 +556,7 @@
     else {
       const conf = confirmedOf(x).length;
       const left = Math.max(0, x.seats - conf);
-      meta = fmtDate(x.date) + ' ' + x.time + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full'));
+      meta = fmtDate(x.date) + ' ' + x.time + ' · ' + priceText(x) + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full'));
     }
     return '<a class="lesson" href="#/' + kind + '/' + encodeURIComponent(x.id) + '">'
       + (c ? photo(c) : '<span class="glyph">' + icon(kind === 'poll' ? 'calendar' : 'ticket') + '</span>')
@@ -553,7 +648,7 @@
       + '<li>' + L('三门小班课：手冲咖啡入门、圣诞拉花工坊、咖啡风味杯测。', 'Three small-group classes: Pour-over Essentials, Festive Latte Art and Sensory Cupping.') + '</li>'
       + '<li>' + (IS_TEACHER ? t('calTeacherHint') : t('calStudentHint')) + '</li>'
       + '<li>' + L('时间投票：Amy L 列出候选日期和时段，学员勾选自己有空的时间，找出大家都方便的时段。', 'Time poll: Amy L lists candidate days and slots; students tick when they are free to find a time that suits everyone.') + '</li>'
-      + '<li>' + L('Humanitix 报名：', 'Humanitix: ') + t('soon') + '</li>'
+      + '<li>' + L('已发布的课次在学生版买单结算。名额满后进入候补，候补不会记为已付款名额。', 'Published classes are checked out on the student page. When a class is full, later names join the waitlist and are not recorded as a paid seat.') + '</li>'
       + (IS_TEACHER ? '<li>' + t('teacherNote') + '</li>' : '')
       + '</ul>'
       + '<p class="actions-inline"><a href="#/poll/example-poll-filter">' + t('pollKind') + ' · ' + t('seeExamples') + '</a><a href="#/sheet/example-sheet-latte">' + t('sheetKind') + ' · ' + t('seeExamples') + '</a>'
@@ -638,11 +733,12 @@
     const list = sheetsOn(calSel);
     const items = list.map((s) => {
       const left = Math.max(0, s.seats - confirmedOf(s).length);
-      const action = IS_TEACHER ? t('open') : t('bookTime');
+      const priced = parsePrice(s.price) != null;
+      const action = IS_TEACHER ? t('open') : (!left ? t('joinWait') : (priced ? t('bookTime') : t('open')));
       return '<div class="plan-item"><div class="plan-course"><strong>' + esc(titleOf(s)) + '</strong> ' + exBadge(s)
         + '<time>' + esc(s.time) + '</time></div>'
-        + '<p class="plan-meta">' + esc(placeOf(s) || '—') + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</p>'
-        + '<a class="plan-book" href="#/sheet/' + encodeURIComponent(s.id) + '">' + action + '</a></div>';
+        + '<p class="plan-meta">' + esc(placeOf(s) || '—') + ' · ' + esc(priceText(s)) + ' · ' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</p>'
+        + '<a class="plan-book" href="#/' + (!IS_TEACHER && left && priced ? 'checkout' : 'sheet') + '/' + encodeURIComponent(s.id) + '">' + action + '</a></div>';
     }).join('');
     let extra = '';
     if (IS_TEACHER) {
@@ -653,6 +749,7 @@
         + '<label class="f" for="calTitle">' + t('lessonName') + '</label><input class="f" id="calTitle" maxlength="80">'
         + '<div class="row2"><div><label class="f" for="calTime">' + t('time') + '</label><input class="f" type="time" id="calTime"></div>'
         + '<div><label class="f" for="calSeats">' + t('seats') + '</label><input class="f" type="number" id="calSeats" min="1" max="200" value="6"></div></div>'
+        + '<label class="f" for="calPrice">' + t('priceLabel') + '</label><input class="f" type="number" id="calPrice" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="0">'
         + '<label class="f" for="calPlace">' + t('place') + '</label><input class="f" id="calPlace" maxlength="80" placeholder="' + L('例如：墨尔本 / 线上', 'e.g. Melbourne / Online') + '">'
         + '<label class="f" for="calDur">' + t('duration') + '</label><input class="f" type="number" id="calDur" min="15" max="480" placeholder="90">'
         + '<label class="f" for="calDet">' + t('detailLabel') + '</label><textarea class="f" id="calDet" rows="3" maxlength="600"></textarea>'
@@ -779,6 +876,8 @@
   /* ---------- sheet ---------- */
   function confirmedOf(s) { return s.signups.slice(0, s.seats); }
   function waitOf(s) { return s.signups.slice(s.seats); }
+  function mySheetNames(s) { return [].concat(db.myNames[s.id] || []); }
+  function findSignup(s, name) { return s.signups.find((x) => norm(x.name) === norm(name)); }
 
   function renderSheet(id) {
     app.className = 'page';
@@ -786,32 +885,123 @@
     if (!s) { app.innerHTML = notFound(); return; }
     const conf = confirmedOf(s), wait = waitOf(s);
     const left = Math.max(0, s.seats - conf.length);
-    const myNames = [].concat(db.myNames[s.id] || []);
+    const myNames = mySheetNames(s);
     const isMine = (n) => myNames.some((m) => norm(m) === norm(n));
-    const li = (r) => '<li' + (!IS_TEACHER && isMine(r.name) ? ' class="me"' : '') + '>' + esc(r.name) + (!IS_TEACHER && isMine(r.name) ? t('you') : '')
+    const li = (r) => '<li' + (!IS_TEACHER && isMine(r.name) ? ' class="me"' : '') + '><span class="who">' + esc(r.name) + (!IS_TEACHER && isMine(r.name) ? t('you') : '')
+      + '</span><span class="bookmeta">' + esc(statusLabel(r)) + (IS_TEACHER || isMine(r.name) ? ' · ' + esc(r.status === 'settled' ? money(r.amount) : money(0)) : '') + '</span>'
       + (!IS_TEACHER && isMine(r.name) ? '<button type="button" class="rm" data-cancel="' + esc(r.name) + '">' + t('cancel') + '</button>' : '') + '</li>';
     const pct = Math.min(100, Math.round((conf.length / s.seats) * 100));
     const det = db.lang === 'en' && s.detailsEn ? s.detailsEn : s.details;
+    const priced = parsePrice(s.price) != null;
+    let studentPanel = '';
+    if (!IS_TEACHER) {
+      if (!left) {
+        studentPanel = '<div class="panel"><h3>' + t('joinWait') + '</h3>'
+          + '<p class="hintline">' + t('waitLead') + '</p>'
+          + '<label class="f" for="sname">' + t('yourName') + '</label><input class="f" id="sname" maxlength="40" placeholder="' + t('namePh') + '" autocomplete="name">'
+          + '<div class="btnrow"><button type="button" class="primary" id="doWait">' + t('joinWait') + '</button><span class="err" id="sheetErr"></span></div></div>';
+      } else if (!priced) {
+        studentPanel = '<div class="panel"><h3>' + t('checkoutKind') + '</h3><p class="hintline">' + t('needPrice') + '</p></div>';
+      } else {
+        studentPanel = '<div class="panel"><h3>' + t('checkoutKind') + '</h3>'
+          + '<p class="orderprice">' + esc(priceText(s)) + '</p>'
+          + '<p class="hintline">' + t('checkoutLead') + '</p>'
+          + '<div class="btnrow"><a class="primary" href="#/checkout/' + encodeURIComponent(s.id) + '">' + t('goCheckout') + '</a></div>'
+          + '<p class="hintline">' + t('previewPay') + '</p></div>';
+      }
+    }
     app.innerHTML = '<a class="crumb" href="#/">' + icon('next') + t('back') + '</a>'
       + '<div class="pagehead"><div><span class="kind">' + t('sheetKind') + '</span>'
       + '<h1>' + esc(titleOf(s)) + ' ' + exBadge(s) + '</h1>'
-      + '<p class="meta"><span>' + icon('calendar') + fmtLong(s.date) + '</span><span>' + icon('clock') + s.time + (s.duration ? ' · ' + s.duration + t('minutes') : '') + ' · ' + t('melbTime') + '</span><span>' + icon('pin') + esc(placeOf(s) || '—') + '</span><span>' + t('host') + '：' + esc(s.owner || 'Amy L') + '</span></p></div>'
+      + '<p class="meta"><span>' + icon('calendar') + fmtLong(s.date) + '</span><span>' + icon('clock') + s.time + (s.duration ? ' · ' + s.duration + t('minutes') : '') + ' · ' + t('melbTime') + '</span><span>' + icon('pin') + esc(placeOf(s) || '—') + '</span><span>' + icon('ticket') + esc(priceText(s)) + '</span><span>' + t('host') + '：' + esc(s.owner || 'Amy L') + '</span></p></div>'
       + '<div class="actions"><button type="button" class="secondary" data-copy="sheet:' + esc(s.id) + '">' + (IS_TEACHER ? t('copyStudent') : t('copyLink')) + '</button></div></div>'
       + (s.example ? '<p class="notice-inline">' + t('exampleNote') + '</p>' : '')
       + '<div class="layout"><div>'
-      + (IS_TEACHER ? '' : '<div class="panel"><h3>' + (left ? L('报名', 'Sign up') : L('报名（已满员，将进入候补）', 'Sign up (full — joins the waitlist)')) + '</h3>'
-      + '<label class="f" for="sname">' + t('yourName') + '</label><input class="f" id="sname" maxlength="40" placeholder="' + t('namePh') + '" autocomplete="name">'
-      + '<div class="btnrow"><button type="button" class="primary" id="doSignup">' + t('signUp') + '</button><span class="err" id="sheetErr"></span></div>'
-      + '<p class="hintline">' + L('先到先得。名额满后，之后的报名按顺序进入候补。', 'First come, first served. When seats are full, later names join the waitlist in order.') + '</p></div>')
+      + studentPanel
+      + (IS_TEACHER ? '<p class="hintline">' + t('teacherBookHint') + '</p>' : '')
       + '<div class="panel"><h3>' + t('confirmed') + ' <span class="status' + (left ? '' : ' full') + '">' + (left ? t('seatsLeft') + left + t('seatsLeft2') : t('full')) + '</span></h3>'
-      + (conf.length ? '<ol class="namelist">' + conf.map(li).join('') + '</ol>' : '<p class="hintline">' + t('none') + '</p>') + '</div>'
+      + (conf.length ? '<ol class="namelist booked">' + conf.map(li).join('') + '</ol>' : '<p class="hintline">' + t('none') + '</p>') + '</div>'
       + '<div class="panel"><h3>' + t('waitlist') + (wait.length ? ' · ' + wait.length + t('waitN') : '') + '</h3>'
-      + (wait.length ? '<ol class="namelist wait">' + wait.map(li).join('') + '</ol>' : '<p class="hintline">' + t('none') + '</p>') + '</div>'
+      + (wait.length ? '<ol class="namelist wait booked">' + wait.map(li).join('') + '</ol>' : '<p class="hintline">' + t('none') + '</p>') + '</div>'
       + (det ? '<div class="panel"><h3>' + t('detailLabel') + '</h3><p class="details-text">' + esc(det) + '</p></div>' : '')
       + '</div>'
-      + '<aside class="side"><div class="panel"><h3>' + L('名额', 'Seats') + '</h3><div class="seatbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
-      + '<div class="seatnums"><div><b>' + left + '</b><span>' + t('remaining') + '</span></div><div><b>' + conf.length + '/' + s.seats + '</b><span>' + t('confirmed') + '</span></div><div><b>' + wait.length + '</b><span>' + t('waitlist') + '</span></div></div></div>'
+      + '<aside class="side"><div class="panel"><h3>' + L('名额与结算', 'Seats and checkout') + '</h3><div class="seatbar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="seatnums"><div><b>' + left + '</b><span>' + t('remaining') + '</span></div><div><b>' + conf.length + '/' + s.seats + '</b><span>' + t('confirmed') + '</span></div><div><b>' + wait.length + '</b><span>' + t('waitlist') + '</span></div></div>'
+      + '<p class="sumline"><span>' + t('orderPrice') + '</span><b>' + esc(priceText(s)) + '</b></p>'
+      + (IS_TEACHER ? '<p class="sumline"><span>' + t('settledSum') + '</span><b>' + esc(money(settledTotal(s))) + '</b></p>' : '')
+      + '</div>'
       + sharePanel('sheet', s.id) + '</aside></div>';
+  }
+
+  function renderCheckout(id) {
+    app.className = 'page';
+    const s = db.sheets.find((x) => x.id === id);
+    if (!s) { app.innerHTML = notFound(); return; }
+    if (IS_TEACHER) { location.hash = '#/sheet/' + encodeURIComponent(id); return; }
+    const left = Math.max(0, s.seats - confirmedOf(s).length);
+    const priced = parsePrice(s.price) != null;
+    const mine = mySheetNames(s)[0] || db.session || '';
+    if (!left) {
+      app.innerHTML = '<a class="crumb" href="#/sheet/' + encodeURIComponent(s.id) + '">' + icon('next') + t('backToClass') + '</a>'
+        + '<div class="pagehead"><div><span class="kind">' + t('checkoutKind') + '</span><h1>' + t('full') + '</h1></div></div>'
+        + '<div class="panel checkout"><p class="notice-inline">' + t('fullCheckout') + '</p>'
+        + '<div class="btnrow"><a class="primary" href="#/sheet/' + encodeURIComponent(s.id) + '">' + t('backToClass') + '</a></div></div>';
+      return;
+    }
+    if (!priced) {
+      app.innerHTML = '<a class="crumb" href="#/sheet/' + encodeURIComponent(s.id) + '">' + icon('next') + t('backToClass') + '</a>'
+        + '<div class="pagehead"><div><span class="kind">' + t('checkoutKind') + '</span><h1>' + t('checkoutTitle') + '</h1></div></div>'
+        + '<div class="panel checkout"><p class="hintline">' + t('needPrice') + '</p></div>';
+      return;
+    }
+    app.innerHTML = '<a class="crumb" href="#/sheet/' + encodeURIComponent(s.id) + '">' + icon('next') + t('backToClass') + '</a>'
+      + '<div class="pagehead"><div><span class="kind">' + t('checkoutKind') + '</span>'
+      + '<h1>' + t('checkoutTitle') + ' ' + exBadge(s) + '</h1>'
+      + '<p class="meta"><span>' + esc(titleOf(s)) + '</span></p></div></div>'
+      + (s.example ? '<p class="notice-inline">' + t('exampleNote') + '</p>' : '')
+      + '<div class="panel checkout">'
+      + '<p class="notice-inline previewpay">' + t('previewPay') + '</p>'
+      + '<p class="hintline">' + t('checkoutLead') + '</p>'
+      + '<dl class="orderlist">'
+      + '<div><dt>' + t('orderClass') + '</dt><dd>' + esc(titleOf(s)) + '</dd></div>'
+      + '<div><dt>' + t('orderDate') + '</dt><dd>' + esc(fmtLong(s.date)) + '</dd></div>'
+      + '<div><dt>' + t('orderTime') + '</dt><dd>' + esc(s.time) + (s.duration ? ' · ' + s.duration + t('minutes') : '') + ' · ' + t('melbTime') + '</dd></div>'
+      + '<div><dt>' + t('place') + '</dt><dd>' + esc(placeOf(s) || '—') + '</dd></div>'
+      + '<div><dt>' + t('orderPrice') + '</dt><dd>' + esc(priceText(s)) + '</dd></div>'
+      + '</dl>'
+      + '<label class="f" for="cname">' + t('yourName') + '</label><input class="f" id="cname" maxlength="40" value="' + esc(mine) + '" placeholder="' + t('namePh') + '" autocomplete="name">'
+      + '<p class="sumline total"><span>' + t('orderTotal') + '</span><b>' + esc(priceText(s)) + '</b></p>'
+      + '<div class="btnrow"><button type="button" class="primary" id="doCheckout">' + t('confirmCheckout') + '</button><span class="err" id="checkErr"></span></div>'
+      + '</div>';
+  }
+
+  function renderReceipt(id) {
+    app.className = 'page';
+    const s = db.sheets.find((x) => x.id === id);
+    if (!s) { app.innerHTML = notFound(); return; }
+    const names = mySheetNames(s);
+    const rec = names.map((n) => findSignup(s, n)).filter(Boolean).find((r) => r.status === 'settled' || r.status === 'promoted');
+    if (!rec) {
+      app.innerHTML = '<a class="crumb" href="#/sheet/' + encodeURIComponent(s.id) + '">' + icon('next') + t('backToClass') + '</a>'
+        + '<div class="empty">' + t('notFound') + '</div>';
+      return;
+    }
+    app.innerHTML = '<a class="crumb" href="#/sheet/' + encodeURIComponent(s.id) + '">' + icon('next') + t('backToClass') + '</a>'
+      + '<div class="pagehead"><div><span class="kind">' + t('checkoutKind') + '</span>'
+      + '<h1>' + t('receiptTitle') + ' ' + exBadge(s) + '</h1></div></div>'
+      + '<div class="panel checkout receiptok">'
+      + '<p class="notice-inline previewpay">' + t('receiptPreview') + '</p>'
+      + '<p class="hintline">' + t('receiptLead') + '</p>'
+      + '<dl class="orderlist">'
+      + '<div><dt>' + t('orderClass') + '</dt><dd>' + esc(titleOf(s)) + '</dd></div>'
+      + '<div><dt>' + t('orderDate') + '</dt><dd>' + esc(fmtLong(s.date)) + '</dd></div>'
+      + '<div><dt>' + t('orderTime') + '</dt><dd>' + esc(s.time) + ' · ' + t('melbTime') + '</dd></div>'
+      + '<div><dt>' + t('yourName') + '</dt><dd>' + esc(rec.name) + '</dd></div>'
+      + '<div><dt>' + t('bookingStatus') + '</dt><dd>' + esc(statusLabel(rec)) + '</dd></div>'
+      + '<div><dt>' + t('orderTotal') + '</dt><dd>' + esc(money(rec.amount)) + '</dd></div>'
+      + '</dl>'
+      + '<div class="btnrow"><a class="primary" href="#/sheet/' + encodeURIComponent(s.id) + '">' + t('backToClass') + '</a>'
+      + '<a class="secondary" href="#/schedule">' + t('calTitle') + '</a></div></div>';
   }
 
   /* ---------- create forms ---------- */
@@ -865,6 +1055,7 @@
       + '<div class="row3"><div><label class="f" for="gDate">' + t('date') + '</label><input class="f" type="date" id="gDate"></div>'
       + '<div><label class="f" for="gTime">' + t('time') + '</label><input class="f" type="time" id="gTime"></div>'
       + '<div><label class="f" for="gSeats">' + t('seats') + '</label><input class="f" type="number" id="gSeats" min="1" max="200" value="6"></div></div>'
+      + '<label class="f" for="gPrice">' + t('priceLabel') + '</label><input class="f" type="number" id="gPrice" min="0" max="99999" step="0.01" inputmode="decimal" placeholder="0">'
       + '<label class="f" for="gDur">' + t('duration') + '</label><input class="f" type="number" id="gDur" min="15" max="480" placeholder="90">'
       + '<label class="f" for="gDet">' + t('detailLabel') + '</label><textarea class="f" id="gDet" rows="4" maxlength="600"></textarea>'
       + '<p class="hintline">' + t('melbTime') + (db.session ? ' · ' + t('host') + '：' + esc(db.session) : '') + '</p>'
@@ -937,6 +1128,8 @@
     else if (r.name === 'course') renderCourse(r.id);
     else if (r.name === 'poll') renderPoll(r.id);
     else if (r.name === 'sheet') renderSheet(r.id);
+    else if (r.name === 'checkout') renderCheckout(r.id);
+    else if (r.name === 'receipt') renderReceipt(r.id);
     else if (r.name === 'new-poll') renderNewPoll();
     else if (r.name === 'new-sheet') renderNewSheet();
     else if (r.name === 'account') renderAccount();
@@ -1040,15 +1233,29 @@
       save(); renderPoll(p.id); toast(t('savedAvail'));
       return;
     }
-    if (el.id === 'doSignup' && r.name === 'sheet' && !IS_TEACHER) {
+    if (el.id === 'doWait' && r.name === 'sheet' && !IS_TEACHER) {
       const s = db.sheets.find((x) => x.id === r.id);
       const name = $('#sname').value.trim().replace(/\s+/g, ' ');
       if (!name) { $('#sheetErr').textContent = t('needName'); $('#sname').focus(); return; }
       if (s.signups.some((x) => norm(x.name) === norm(name))) { $('#sheetErr').textContent = t('dupName'); return; }
-      const wasFull = s.signups.length >= s.seats;
-      s.signups.push({ name, at: Date.now() });
+      if (s.signups.length < s.seats) { location.hash = '#/checkout/' + encodeURIComponent(s.id); return; }
+      s.signups.push({ name, at: Date.now(), status: 'waitlist', amount: 0, settledAt: null });
       db.myNames[s.id] = [].concat(db.myNames[s.id] || []).concat(name);
-      save(); renderSheet(s.id); toast(wasFull ? t('waitOk') : t('signedOk'));
+      save(); renderSheet(s.id); toast(t('waitOk'));
+      return;
+    }
+    if (el.id === 'doCheckout' && r.name === 'checkout' && !IS_TEACHER) {
+      const s = db.sheets.find((x) => x.id === r.id);
+      if (!s) return;
+      const name = $('#cname').value.trim().replace(/\s+/g, ' ');
+      if (!name) { $('#checkErr').textContent = t('needName'); $('#cname').focus(); return; }
+      if (parsePrice(s.price) == null) { $('#checkErr').textContent = t('needPrice'); return; }
+      if (s.signups.some((x) => norm(x.name) === norm(name))) { $('#checkErr').textContent = t('dupName'); return; }
+      if (confirmedOf(s).length >= s.seats) { $('#checkErr').textContent = t('fullCheckout'); return; }
+      const amount = parsePrice(s.price);
+      s.signups.push({ name, at: Date.now(), status: 'settled', amount, settledAt: Date.now() });
+      db.myNames[s.id] = [].concat(db.myNames[s.id] || []).concat(name);
+      save(); location.hash = '#/receipt/' + encodeURIComponent(s.id);
       return;
     }
     if (el.dataset.cancel && r.name === 'sheet' && !IS_TEACHER) {
@@ -1058,6 +1265,7 @@
       const wasConfirmed = idx < s.seats;
       const hadWait = s.signups.length > s.seats;
       s.signups.splice(idx, 1);
+      reindexSignups(s);
       db.myNames[s.id] = [].concat(db.myNames[s.id] || []).filter((m) => norm(m) !== norm(el.dataset.cancel));
       save(); renderSheet(s.id); toast(wasConfirmed && hadWait ? t('promoted') : t('cancelled'));
       return;
@@ -1144,13 +1352,15 @@
       const picked = courseOf(course);
       const title = $('#calTitle').value.trim() || (picked ? L(picked.title, picked.en) : '');
       const seats = Number($('#calSeats').value);
+      const price = parsePrice($('#calPrice').value);
       if (!title) { $('#calErr').textContent = t('needTitle'); return; }
       if (!$('#calTime').value) { $('#calErr').textContent = t('needDateTime'); return; }
       if (!Number.isInteger(seats) || seats < 1 || seats > 200) { $('#calErr').textContent = t('seatsBad'); return; }
+      if (price == null) { $('#calErr').textContent = t('priceBad'); return; }
       const id = uid('sheet');
       const dur = Number($('#calDur').value) || (picked ? picked.duration : null);
       db.sheets.push({ id, example: false, course: course || '', title, titleEn: '', date: calSel, time: $('#calTime').value, duration: dur,
-        place: $('#calPlace').value.trim(), placeEn: '', seats, details: $('#calDet').value.trim(), detailsEn: '', owner: db.session || 'Amy L', createdAt: Date.now(), signups: [] });
+        place: $('#calPlace').value.trim(), placeEn: '', seats, price, currency: 'AUD', details: $('#calDet').value.trim(), detailsEn: '', owner: db.session || 'Amy L', createdAt: Date.now(), signups: [] });
       db.owned.push(id);
       save();
       $('#monthView').innerHTML = monthHtml();
@@ -1162,13 +1372,15 @@
       if (!IS_TEACHER) return;
       const title = $('#gTitle').value.trim();
       const seats = Number($('#gSeats').value);
+      const price = parsePrice($('#gPrice').value);
       if (!title) { $('#formErr').textContent = t('needTitle'); return; }
       if (!$('#gDate').value || !$('#gTime').value) { $('#formErr').textContent = t('needDateTime'); return; }
       if (!Number.isInteger(seats) || seats < 1 || seats > 200) { $('#formErr').textContent = t('seatsBad'); return; }
+      if (price == null) { $('#formErr').textContent = t('priceBad'); return; }
       const id = uid('sheet');
       const dur = Number($('#gDur').value) || null;
       db.sheets.push({ id, example: false, course: $('#gCourse').value || '', title, titleEn: '', date: $('#gDate').value, time: $('#gTime').value, duration: dur,
-        place: $('#gPlace').value.trim(), placeEn: '', seats, details: $('#gDet').value.trim(), detailsEn: '', owner: db.session || 'Amy L', createdAt: Date.now(), signups: [] });
+        place: $('#gPlace').value.trim(), placeEn: '', seats, price, currency: 'AUD', details: $('#gDet').value.trim(), detailsEn: '', owner: db.session || 'Amy L', createdAt: Date.now(), signups: [] });
       db.owned.push(id);
       save(); location.hash = '#/sheet/' + id; toast(t('created'));
     }
