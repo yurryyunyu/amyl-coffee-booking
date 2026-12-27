@@ -1093,3 +1093,24 @@ footer .logo img{width:76px;height:76px}
 .bar{height:108px}
 @media(max-width:820px){.bar{height:88px}}
 @media(max-width:560px){.bar{height:80px}}
+
+/* lockup aligned with amylcoffee.com: badge + Amyl Coffee, vertically centered */
+.logo{display:flex;align-items:center;gap:18px}
+.logo .logo-name{
+  font-family:"Playfair Display","Cormorant Garamond",Georgia,"Noto Serif CJK SC",serif;
+  font-weight:400;
+  font-size:22px;
+  line-height:1;
+  letter-spacing:0;
+  color:#2a2623;
+  white-space:nowrap;
+}
+footer .logo .logo-name{font-size:20px}
+@media(max-width:820px){
+  .logo{gap:12px}
+  .logo .logo-name{font-size:20px}
+}
+@media(max-width:560px){
+  .logo{gap:10px}
+  .logo .logo-name{font-size:18px}
+}

@@ -437,7 +437,7 @@
       choice.textContent = t('backChoice');
     }
     document.querySelectorAll('.logo span').forEach((el) => {
-      el.innerHTML = 'AMYL <i>Coffee</i>' + (IS_CHOOSER ? '' : '<span class="rolebadge">' + (IS_TEACHER ? t('roleTeacher') : t('roleStudent')) + '</span>');
+      el.innerHTML = 'Amyl Coffee' + (IS_CHOOSER ? '' : '<span class="rolebadge">' + (IS_TEACHER ? t('roleTeacher') : t('roleStudent')) + '</span>');
     });
     document.title = IS_TEACHER
       ? (db.lang === 'en' ? 'Amylcoffee.com · Teacher · Booking' : 'Amylcoffee.com · 教师版 · 约课')
