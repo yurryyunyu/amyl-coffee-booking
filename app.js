@@ -524,8 +524,15 @@
       choice.href = roleHref('chooser');
       choice.textContent = t('backChoice');
     }
-    document.querySelectorAll('.logo span').forEach((el) => {
-      el.innerHTML = 'AMYL <i>Coffee</i>' + (IS_CHOOSER ? '' : '<span class="rolebadge">' + (IS_TEACHER ? t('roleTeacher') : t('roleStudent')) + '</span>');
+    document.querySelectorAll('header .logo').forEach((el) => {
+      let badge = el.querySelector('.rolebadge');
+      if (IS_CHOOSER) { if (badge) badge.remove(); return; }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'rolebadge';
+        el.appendChild(badge);
+      }
+      badge.textContent = IS_TEACHER ? t('roleTeacher') : t('roleStudent');
     });
     document.title = IS_TEACHER
       ? (db.lang === 'en' ? 'Amylcoffee.com · Teacher · Booking' : 'Amylcoffee.com · 教师版 · 约课')
